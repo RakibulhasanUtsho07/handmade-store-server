@@ -2,6 +2,8 @@ import jwt, {
   type JwtPayload,
 } from "jsonwebtoken";
 
+import type { CookieOptions } from "express";
+
 import { env } from "../config/env.js";
 import { AppError } from "./appError.js";
 
@@ -25,17 +27,13 @@ export const createSessionToken = (
     throw new Error("User ID is required.");
   }
 
-  return jwt.sign(
-    {},
-    env.JWT_SECRET,
-    {
-      algorithm: "HS256",
-      subject: userId,
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-      expiresIn: SESSION_TOKEN_TTL_SECONDS,
-    }
-  );
+  return jwt.sign({}, env.JWT_SECRET, {
+    algorithm: "HS256",
+    subject: userId,
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+    expiresIn: SESSION_TOKEN_TTL_SECONDS,
+  });
 };
 
 export const verifySessionToken = (
@@ -75,3 +73,12 @@ export const verifySessionToken = (
     userId: payload.sub,
   };
 };
+
+// Must remain outside verifySessionToken().
+export const getSessionCookieOptions = (): CookieOptions => ({
+  httpOnly: true,
+  secure: env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+  maxAge: SESSION_TOKEN_TTL_SECONDS * 1000,
+});

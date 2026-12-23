@@ -5,6 +5,7 @@ import { Types } from "mongoose";
 import {
   createSessionToken,
   verifySessionToken,
+  getSessionCookieOptions,
 } from "../src/utils/authToken.js";
 
 test("Creates and verifies a valid session token", () => {
@@ -41,6 +42,16 @@ test("Rejects tampered JWT", () => {
         "Invalid or expired authentication session.",
     }
   );
+});
+test("Session cookie uses secure defaults", () => {
+  const options = getSessionCookieOptions();
+
+  assert.equal(options.httpOnly, true);
+  assert.equal(options.sameSite, "lax");
+  assert.equal(options.path, "/");
+  assert.equal(options.maxAge, 7 * 24 * 60 * 60 * 1000);
+
+  assert.equal(typeof options.secure, "boolean");
 });
 
 test("Rejects empty user ID", () => {
