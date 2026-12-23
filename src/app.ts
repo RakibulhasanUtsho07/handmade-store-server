@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
-
+import authRoutes from "./routes/auth.routes.js";
 import { env } from "./config/env.js";
 import healthRoutes from "./routes/health.routes.js";
 
@@ -33,6 +33,7 @@ if (env.NODE_ENV !== "test") {
 }
 
 app.use("/api/health", healthRoutes);
+app.use("/api/auth", authRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

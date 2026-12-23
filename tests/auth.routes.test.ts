@@ -1,0 +1,32 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import request from "supertest";
+
+import app from "../src/app.js";
+
+test("Registration rejects admin role escalation", async () => {
+  const response = await request(app)
+    .post("/api/auth/register")
+    .send({
+      name: "Test Admin",
+      email: "test-admin@example.com",
+      password: "SecurePass123!",
+      role: "admin",
+    });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.success, false);
+});
+
+test("Registration rejects invalid email", async () => {
+  const response = await request(app)
+    .post("/api/auth/register")
+    .send({
+      name: "Test Maker",
+      email: "invalid-email",
+      password: "SecurePass123!",
+    });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.success, false);
+});
