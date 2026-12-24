@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import mongoose, { Types, type QueryFilter } from "mongoose";
 
 import Order from "../models/order.model.js";
@@ -245,11 +244,11 @@ export interface SellerFinanceService {
     payout: SellerPayoutItem;
     idempotent: boolean;
   }>;
-  listAdminPayouts(query: AdminPayoutsQuery): Promise<{
+  listAdminPayouts(adminId: string, query: AdminPayoutsQuery): Promise<{
     payouts: SellerPayoutItem[];
     pagination: { page: number; limit: number; total: number; totalPages: number };
   }>;
-  getAdminPayout(payoutId: string): Promise<SellerPayoutItem>;
+  getAdminPayout(adminId: string, payoutId: string): Promise<SellerPayoutItem>;
   updateAdminPayout(adminId: string, payoutId: string, input: UpdateSellerPayoutInput): Promise<SellerPayoutItem>;
   reconcileCompletedEarnings(adminId: string, input: ReconcileSellerEarningsInput): Promise<{
     scanned: number;
@@ -397,11 +396,12 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
       requestKey: input.requestKey,
     }).select("+accountNumber").lean();
 
+    const normalizedAccountNumber = input.accountNumber.replace(/[ -]/g, "");
     const sameRequest = (payout: any) =>
       payout.amountPaisa === amountPaisa &&
       payout.method === input.method &&
       payout.accountName === input.accountName &&
-      payout.accountNumber === input.accountNumber &&
+      payout.accountNumber === normalizedAccountNumber &&
       (payout.bankName ?? undefined) === input.bankName;
 
     if (existing) {
@@ -432,7 +432,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
           throw new AppError(409, "Insufficient available seller balance for this payout.");
         }
 
-        const accountNumber = input.accountNumber.replace(/[ -]/g, "");
+        const accountNumber = normalizedAccountNumber;
         const accountNumberMasked = `${"*".repeat(Math.max(0, accountNumber.length - 4))}${accountNumber.slice(-4)}`;
         await SellerPayout.create(
           [{
@@ -484,7 +484,9 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     return { payout: mapPayout(payout), idempotent: false };
   },
 
-  async listAdminPayouts(query) {
+  async listAdminPayouts(adminId, query) {
+    const adminObjectId = validateObjectId(adminId, "admin ID");
+    await ensureAdmin(adminObjectId);
     await initializeModels();
     const filter = {
       ...(query.status ? { status: query.status } : {}),
@@ -509,7 +511,9 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     };
   },
 
-  async getAdminPayout(payoutId) {
+  async getAdminPayout(adminId, payoutId) {
+    const adminObjectId = validateObjectId(adminId, "admin ID");
+    await ensureAdmin(adminObjectId);
     const payoutObjectId = validateObjectId(payoutId, "payout ID");
     await initializeModels();
     const payout = await SellerPayout.findById(payoutObjectId)
