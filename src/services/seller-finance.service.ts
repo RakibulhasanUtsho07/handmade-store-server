@@ -714,6 +714,11 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
           throw new AppError(409, "Payout changed during admin review. Refresh and try again.");
         }
       });
+    } catch (error) {
+      if (isDuplicateKeyError(error)) {
+        throw new AppError(409, "This transfer reference or payout ledger event has already been recorded.");
+      }
+      throw error;
     } finally {
       await session.endSession();
     }
