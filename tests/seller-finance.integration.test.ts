@@ -224,7 +224,7 @@ test(
         .lean();
       assert.ok(storedPayout?.accountNumber.startsWith("v1."));
       assert.notEqual(storedPayout?.accountNumber, "01700000000");
-      assert.equal(paid.accountNumber, "01700000000");
+      assert.equal(paid.accountNumber, undefined);
 
       summary = await finance.getEarnings(seller._id.toString());
       assert.equal(summary.availableBalance, 185);
