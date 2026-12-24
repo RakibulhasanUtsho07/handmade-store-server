@@ -8,6 +8,9 @@ export interface ProductRecord {
   price: number;
   stock: number;
   imageUrl: string;
+  ratingAverage?: number;
+  ratingCount?: number;
+  ratingTotal?: number;
 }
 
 const productSchema = new Schema<ProductRecord>(
@@ -80,6 +83,30 @@ const productSchema = new Schema<ProductRecord>(
         },
         message: "Image URL must be a valid HTTP or HTTPS URL.",
       },
+    },
+
+    ratingAverage: {
+      type: Number,
+      min: 0,
+      max: 5,
+      default: 0,
+    },
+
+    ratingCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Rating count must be a non-negative integer.",
+      },
+    },
+
+    // Internal aggregate used to update average ratings atomically.
+    ratingTotal: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
   },
   {
