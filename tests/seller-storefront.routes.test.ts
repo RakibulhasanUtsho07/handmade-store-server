@@ -62,7 +62,7 @@ const createTestApp = (role: UserRole | null) => {
     },
     updateMyStorefront: async (_sellerId, input) => {
       calls.push("updateMine");
-      return { ...profile, ...input, links: { ...profile.links, ...input.links } };
+      return { ...profile, ...input, links: { ...profile.links, ...(input.links ?? {}) } };
     },
     getPublicStorefront: async (slug) => {
       calls.push("public");
