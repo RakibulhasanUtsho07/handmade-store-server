@@ -1,0 +1,328 @@
+import { Types } from "mongoose";
+
+import Product from "../models/product.model.js";
+import { AppError } from "../utils/appError.js";
+
+import type {
+  CreateProductInput,
+  ProductsQuery,
+  UpdateProductInput,
+} from "../validators/product.validators.js";
+
+export interface PublicProduct {
+  id: string;
+  sellerId: string;
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  stock: number;
+  imageUrl: string;
+}
+
+export interface ProductsResult {
+  products: PublicProduct[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ProductRepository {
+  listProducts(query: ProductsQuery): Promise<{
+    products: PublicProduct[];
+    total: number;
+  }>;
+
+  findProductById(
+    productId: string
+  ): Promise<PublicProduct | null>;
+
+  createProduct(
+    sellerId: string,
+    input: CreateProductInput
+  ): Promise<PublicProduct>;
+
+  updateOwnedProduct(
+    productId: string,
+    sellerId: string,
+    input: UpdateProductInput
+  ): Promise<PublicProduct | null>;
+
+  deleteOwnedProduct(
+    productId: string,
+    sellerId: string
+  ): Promise<boolean>;
+}
+const toPublicProduct = (product: {
+  _id: { toString(): string };
+  sellerId: { toString(): string };
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  stock: number;
+  imageUrl: string;
+}): PublicProduct => ({
+  id: product._id.toString(),
+  sellerId: product.sellerId.toString(),
+  name: product.name,
+  description: product.description,
+  category: product.category,
+  price: product.price,
+  stock: product.stock,
+  imageUrl: product.imageUrl,
+});
+
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const productRepository: ProductRepository = {
+  async listProducts(query) {
+    const filter = {
+      ...(query.category
+        ? { category: query.category }
+        : {}),
+
+      ...(query.minPrice !== undefined ||
+      query.maxPrice !== undefined
+        ? {
+            price: {
+              ...(query.minPrice !== undefined
+                ? { $gte: query.minPrice }
+                : {}),
+
+              ...(query.maxPrice !== undefined
+                ? { $lte: query.maxPrice }
+                : {}),
+            },
+          }
+        : {}),
+
+      ...(query.search
+        ? {
+            name: new RegExp(
+              escapeRegExp(query.search),
+              "i"
+            ),
+          }
+        : {}),
+    };
+
+const sort: Record<string, 1 | -1> =
+  query.sort === "price_asc"
+    ? {
+        price: 1,
+        _id: 1,
+      }
+    : query.sort === "price_desc"
+      ? {
+          price: -1,
+          _id: 1,
+        }
+      : {
+          createdAt: -1,
+          _id: 1,
+        };
+
+    const [documents, total] = await Promise.all([
+      Product.find(filter)
+        .select(
+          "sellerId name description category price stock imageUrl"
+        )
+        .sort(sort)
+        .skip((query.page - 1) * query.limit)
+        .limit(query.limit)
+        .lean(),
+
+      Product.countDocuments(filter),
+    ]);
+
+    return {
+      products: documents.map(toPublicProduct),
+      total,
+    };
+  },
+
+  async findProductById(productId) {
+    const product = await Product.findById(productId)
+      .select(
+        "sellerId name description category price stock imageUrl"
+      )
+      .lean();
+
+    return product ? toPublicProduct(product) : null;
+  },
+
+  async createProduct(sellerId, input) {
+    const product = await Product.create({
+      sellerId: new Types.ObjectId(sellerId),
+      ...input,
+    });
+
+    return toPublicProduct(product);
+  },
+
+  async updateOwnedProduct(
+    productId,
+    sellerId,
+    input
+  ) {
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: productId,
+        sellerId,
+      },
+      {
+        $set: input,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).select(
+      "sellerId name description category price stock imageUrl"
+    );
+
+    return product ? toPublicProduct(product) : null;
+  },
+
+  async deleteOwnedProduct(productId, sellerId) {
+    const deleted = await Product.findOneAndDelete({
+      _id: productId,
+      sellerId,
+    });
+
+    return deleted !== null;
+  },
+};
+
+export interface ProductService {
+  listProducts(
+    query: ProductsQuery
+  ): Promise<ProductsResult>;
+
+  getProduct(
+    productId: string
+  ): Promise<PublicProduct>;
+
+  createProduct(
+    sellerId: string,
+    input: CreateProductInput
+  ): Promise<PublicProduct>;
+
+  updateProduct(
+    productId: string,
+    sellerId: string,
+    input: UpdateProductInput
+  ): Promise<PublicProduct>;
+
+  deleteProduct(
+    productId: string,
+    sellerId: string
+  ): Promise<void>;
+}
+
+export const createProductService = (
+  repository: ProductRepository = productRepository
+): ProductService => ({
+  async listProducts(query) {
+    const { products, total } =
+      await repository.listProducts(query);
+
+    return {
+      products,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(
+          total / query.limit
+        ),
+      },
+    };
+  },
+
+  async getProduct(productId) {
+    const product =
+      await repository.findProductById(productId);
+
+    if (!product) {
+      throw new AppError(
+        404,
+        "Product not found."
+      );
+    }
+
+    return product;
+  },
+
+  async createProduct(sellerId, input) {
+    if (!sellerId) {
+      throw new AppError(
+        401,
+        "Authentication required."
+      );
+    }
+
+    return repository.createProduct(
+      sellerId,
+      input
+    );
+  },
+
+  async updateProduct(
+    productId,
+    sellerId,
+    input
+  ) {
+    if (!sellerId) {
+      throw new AppError(
+        401,
+        "Authentication required."
+      );
+    }
+
+    const product =
+      await repository.updateOwnedProduct(
+        productId,
+        sellerId,
+        input
+      );
+
+    if (!product) {
+      throw new AppError(
+        404,
+        "Product not found or you do not own this product."
+      );
+    }
+
+    return product;
+  },
+
+  async deleteProduct(productId, sellerId) {
+    if (!sellerId) {
+      throw new AppError(
+        401,
+        "Authentication required."
+      );
+    }
+
+    const deleted =
+      await repository.deleteOwnedProduct(
+        productId,
+        sellerId
+      );
+
+    if (!deleted) {
+      throw new AppError(
+        404,
+        "Product not found or you do not own this product."
+      );
+    }
+  },
+});
+
+export const productService = createProductService();
