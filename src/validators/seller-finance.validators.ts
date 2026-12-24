@@ -21,7 +21,7 @@ const accountNumberSchema = z
   .max(40)
   .regex(/^[0-9+ -]+$/, "Account number contains unsupported characters.")
   .refine(
-    (value) => value.replace(/\\D/g, "").length >= 5,
+    (value) => value.replace(/\D/g, "").length >= 5,
     "Account number must contain at least five digits."
   );
 
