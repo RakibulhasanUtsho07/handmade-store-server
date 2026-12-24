@@ -9,6 +9,7 @@ import type {
 } from "../models/shipment.model.js";
 import type { UserRole } from "../models/user.model.js";
 import { AppError } from "../utils/appError.js";
+import { ensureSellerWallet, creditCompletedOrderEarning } from "./seller-finance.service.js";
 import type {
   CreateShipmentInput,
   ShipmentsQuery,
@@ -241,6 +242,21 @@ export const createShipmentService = (): ShipmentService => ({
     const now = new Date();
 
     await Promise.all([Order.init(), Shipment.init()]);
+
+    // A shipment delivery can complete an approved paid order without
+    // passing through updateOrderStatus. Initialize the wallet first.
+    if (input.status === "delivered") {
+      const completionCandidate = await Order.findOne({
+        _id: orderObjectId,
+        sellerId: sellerObjectId,
+        status: "approved",
+        "payment.status": "paid",
+      }).select("_id sellerId").lean();
+      if (completionCandidate) {
+        await ensureSellerWallet(completionCandidate.sellerId);
+      }
+    }
+
     const session = await mongoose.startSession();
     let result: ShipmentResponse | null = null;
 
@@ -337,6 +353,14 @@ export const createShipmentService = (): ShipmentService => ({
               "Order status changed while delivery was being confirmed."
             );
           }
+
+          await creditCompletedOrderEarning(
+            order._id,
+            order.sellerId,
+            order.total,
+            order.payment.status,
+            session
+          );
         } else if (
           nextStatus === "delivered" &&
           order.status !== "completed"
