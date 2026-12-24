@@ -11,6 +11,61 @@ export type SellerPayoutStatus = (typeof SELLER_PAYOUT_STATUSES)[number];
 export const SELLER_PAYOUT_METHODS = ["bkash", "nagad", "bank_transfer"] as const;
 export type SellerPayoutMethod = (typeof SELLER_PAYOUT_METHODS)[number];
 
+export const SELLER_PAYOUT_HISTORY_ACTIONS = [
+  "requested",
+  "approved",
+  "rejected",
+  "paid",
+] as const;
+
+export type SellerPayoutHistoryAction =
+  (typeof SELLER_PAYOUT_HISTORY_ACTIONS)[number];
+
+export interface SellerPayoutHistoryRecord {
+  action: SellerPayoutHistoryAction;
+  actorId: Types.ObjectId;
+  note: string;
+  reference?: string;
+  at: Date;
+}
+
+const payoutHistorySchema = new Schema<SellerPayoutHistoryRecord>(
+  {
+    action: {
+      type: String,
+      enum: [...SELLER_PAYOUT_HISTORY_ACTIONS],
+      required: true,
+      immutable: true,
+    },
+    actorId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      immutable: true,
+    },
+    note: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 300,
+      immutable: true,
+    },
+    reference: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      immutable: true,
+    },
+    at: {
+      type: Date,
+      required: true,
+      immutable: true,
+    },
+  },
+  { _id: false }
+);
+
 export interface SellerPayoutRecord {
   sellerId: Types.ObjectId;
   amountPaisa: number;
@@ -23,6 +78,7 @@ export interface SellerPayoutRecord {
   bankName?: string;
   note?: string;
   status: SellerPayoutStatus;
+  history: SellerPayoutHistoryRecord[];
   reviewedBy?: Types.ObjectId;
   reviewedAt?: Date;
   reviewNote?: string;
@@ -112,6 +168,11 @@ const sellerPayoutSchema = new Schema<SellerPayoutRecord>(
       required: true,
       default: "requested",
     },
+    history: {
+      type: [payoutHistorySchema],
+      required: true,
+      default: [],
+    },
     reviewedBy: {
       type: Schema.Types.ObjectId,
       ref: "User",
@@ -138,6 +199,13 @@ sellerPayoutSchema.index(
 );
 sellerPayoutSchema.index({ sellerId: 1, createdAt: -1, _id: -1 });
 sellerPayoutSchema.index({ status: 1, createdAt: -1, _id: -1 });
+sellerPayoutSchema.index(
+  { method: 1, payoutReference: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { payoutReference: { $type: "string" } },
+  }
+);
 
 const SellerPayout = model<SellerPayoutRecord>("SellerPayout", sellerPayoutSchema);
 export default SellerPayout;
