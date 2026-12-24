@@ -179,7 +179,7 @@ test(
 
       const repeatedRequest = await finance.createPayout(
         seller._id.toString(),
-        firstPayoutInput
+        { ...firstPayoutInput, accountNumber: "017-0000-0000" }
       );
       assert.equal(repeatedRequest.idempotent, true);
       assert.equal(repeatedRequest.payout.id, firstRequest.payout.id);
@@ -215,6 +215,10 @@ test(
       );
       assert.equal(paid.status, "paid");
       assert.equal(paid.payoutReference, "BANK-SETTLEMENT-0001");
+      assert.deepEqual(
+        paid.history.map((event) => event.action),
+        ["requested", "approved", "paid"]
+      );
       const storedPayout = await SellerPayout.findById(firstRequest.payout.id)
         .select("+accountNumber")
         .lean();
