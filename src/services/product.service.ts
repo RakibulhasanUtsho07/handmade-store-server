@@ -2,6 +2,8 @@ import mongoose, { Types } from "mongoose";
 
 import Product from "../models/product.model.js";
 import Review from "../models/review.model.js";
+import InventoryMovement from "../models/inventory-movement.model.js";
+import { recordInventoryMovement } from "./inventory-ledger.service.js";
 import { AppError } from "../utils/appError.js";
 import { expirePendingOrders } from "./order.service.js";
 
@@ -168,12 +170,40 @@ const productRepository: ProductRepository = {
   },
 
   async createProduct(sellerId, input) {
-    const product = await Product.create({
-      sellerId: new Types.ObjectId(sellerId),
-      ...input,
-    });
-
-    return toPublicProduct(product);
+    if (!Types.ObjectId.isValid(sellerId)) throw new AppError(401, "Authentication required.");
+    const sellerObjectId = new Types.ObjectId(sellerId);
+    const productId = new Types.ObjectId();
+    await InventoryMovement.init();
+    const session = await mongoose.startSession();
+    let result: PublicProduct | null = null;
+    try {
+      await session.withTransaction(async () => {
+        result = null;
+        const products = await Product.create(
+          [{ _id: productId, sellerId: sellerObjectId, ...input }],
+          { session }
+        );
+        const createdProduct = products[0];
+        if (!createdProduct) throw new Error("Product creation returned no document.");
+        await recordInventoryMovement({
+          productId,
+          productName: createdProduct.name,
+          sellerId: sellerObjectId,
+          actorId: sellerObjectId,
+          action: "initial_stock",
+          quantityChange: input.stock,
+          stockBefore: 0,
+          stockAfter: input.stock,
+          reason: "Initial stock recorded when the product was created.",
+          eventKey: "product:" + productId + ":initial_stock",
+        }, session);
+        result = toPublicProduct(createdProduct);
+      });
+    } finally {
+      await session.endSession();
+    }
+    if (!result) throw new Error("Product creation completed without a result.");
+    return result;
   },
 
   async updateOwnedProduct(

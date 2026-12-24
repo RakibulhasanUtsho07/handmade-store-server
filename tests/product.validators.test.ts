@@ -85,13 +85,9 @@ test("Rejects non-HTTP image URLs", () => {
   );
 });
 
-test("Allows partial product updates", () => {
-  assert.equal(
-    updateProductSchema.safeParse({
-      stock: 0,
-    }).success,
-    true
-  );
+test("Allows product details updates but prevents direct stock changes", () => {
+  assert.equal(updateProductSchema.safeParse({ price: 1500 }).success, true);
+  assert.equal(updateProductSchema.safeParse({ stock: 0 }).success, false);
 });
 
 test("Rejects empty product updates", () => {

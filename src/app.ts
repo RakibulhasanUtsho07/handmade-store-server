@@ -15,6 +15,7 @@ import paymentRoutes from "./routes/payment.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
+import inventoryRoutes from "./routes/inventory.routes.js";
 import { notFoundHandler } from "./middleware/notFound.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 
@@ -56,6 +57,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api", reviewRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/cart", cartRoutes);
+app.use("/api", inventoryRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

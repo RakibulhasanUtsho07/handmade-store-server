@@ -46,7 +46,13 @@ export const createProductSchema = z
   .strict();
 
 export const updateProductSchema = z
-  .object(productFields)
+  .object({
+    name: productFields.name,
+    description: productFields.description,
+    category: productFields.category,
+    price: productFields.price,
+    imageUrl: productFields.imageUrl,
+  })
   .partial()
   .strict()
   .refine(

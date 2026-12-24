@@ -10,6 +10,8 @@ import mongoose, {
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
 import User from "../models/user.model.js";
+import InventoryMovement from "../models/inventory-movement.model.js";
+import { recordInventoryMovement } from "./inventory-ledger.service.js";
 
 import type {
   OrderRecord,
@@ -690,6 +692,8 @@ export const createAdminPaymentService = (
       orderObjectId,
     } = validateIds(adminId, orderId);
 
+    await InventoryMovement.init();
+
     const session = await mongoose.startSession();
 
     try {
@@ -817,27 +821,29 @@ export const createAdminPaymentService = (
 
         if (!approved) {
           for (const item of updatedOrder.items) {
-            const stockUpdate =
-              await Product.updateOne(
-                {
-                  _id: item.productId,
-                },
-                {
-                  $inc: {
-                    stock: item.quantity,
-                  },
-                },
-                {
-                  session,
-                }
-              );
-
-            if (stockUpdate.matchedCount !== 1) {
-              throw new AppError(
-                409,
-                "A product could not be found while restoring reserved stock."
-              );
+            const restoredProduct = await Product.findOneAndUpdate(
+              { _id: item.productId, sellerId: updatedOrder.sellerId },
+              { $inc: { stock: item.quantity } },
+              { returnDocument: "after", session }
+            );
+            if (!restoredProduct) {
+              throw new AppError(409, "A product could not be found while restoring reserved stock.");
             }
+            const stockAfter = restoredProduct.stock;
+            const stockBefore = stockAfter - item.quantity;
+            await recordInventoryMovement({
+              productId: item.productId,
+              productName: item.name,
+              sellerId: updatedOrder.sellerId,
+              actorId: adminObjectId,
+              action: "payment_review_rejected",
+              quantityChange: item.quantity,
+              stockBefore,
+              stockAfter,
+              orderId: updatedOrder._id,
+              reason: input.note,
+              eventKey: "order:" + updatedOrder._id + ":payment_review_rejected:" + item.productId,
+            }, session);
           }
         }
       });

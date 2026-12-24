@@ -4,6 +4,8 @@ import mongoose, { Types } from "mongoose";
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
 import Cart from "../models/cart.model.js";
+import InventoryMovement from "../models/inventory-movement.model.js";
+import { recordInventoryMovement } from "./inventory-ledger.service.js";
 
 import { AppError } from "../utils/appError.js";
 
@@ -233,7 +235,7 @@ const getOrderScope = (
 export const expirePendingOrders = async (
   now = new Date()
 ): Promise<number> => {
-  await Order.init();
+  await Promise.all([Order.init(), InventoryMovement.init()]);
 
   let totalExpired = 0;
 
@@ -258,7 +260,7 @@ export const expirePendingOrders = async (
             $lte: now,
           },
         })
-          .select("_id items")
+          .select("_id sellerId items")
           .sort({ expiresAt: 1 })
           .limit(EXPIRY_BATCH_SIZE)
           .session(session)
@@ -306,17 +308,26 @@ export const expirePendingOrders = async (
           }
 
           for (const item of candidate.items) {
-            await Product.updateOne(
-              {
-                _id: item.productId,
-              },
-              {
-                $inc: {
-                  stock: item.quantity,
-                },
-              },
-              { session }
+            const restoredProduct = await Product.findOneAndUpdate(
+              { _id: item.productId, sellerId: candidate.sellerId },
+              { $inc: { stock: item.quantity } },
+              { returnDocument: "after", session }
             );
+            if (!restoredProduct) continue;
+            const stockAfter = restoredProduct.stock;
+            const stockBefore = stockAfter - item.quantity;
+            await recordInventoryMovement({
+              productId: item.productId,
+              productName: item.name,
+              sellerId: candidate.sellerId,
+              action: "order_expired",
+              quantityChange: item.quantity,
+              stockBefore,
+              stockAfter,
+              orderId: candidate._id,
+              reason: "Unpaid order expired; reserved stock restored.",
+              eventKey: "order:" + candidate._id + ":expired:" + item.productId,
+            }, session);
           }
 
           batchExpired += 1;
@@ -410,6 +421,7 @@ export const createOrder = async (
   const transactionId = `HMS${randomUUID().replace(/-/g, "").slice(0, 24)}`;
 
   const createdAt = new Date();
+  const orderId = new Types.ObjectId();
 
   const expiresAt = new Date(
     createdAt.getTime() + ORDER_PAYMENT_WINDOW_MS
@@ -553,6 +565,20 @@ export const createOrder = async (
           );
         }
 
+        await recordInventoryMovement({
+          productId: product._id,
+          productName: product.name,
+          sellerId: product.sellerId,
+          actorId: new Types.ObjectId(customerId),
+          action: "order_reserved",
+          quantityChange: -item.quantity,
+          stockBefore: product.stock,
+          stockAfter: product.stock - item.quantity,
+          orderId,
+          reason: "Stock reserved for a new customer order.",
+          eventKey: "order:" + orderId + ":reserved:" + product._id,
+        }, session);
+
         // Historical product snapshot.
         // Future product edits or deletion must not change
         // an existing order's item details.
@@ -569,6 +595,7 @@ export const createOrder = async (
       const createdOrders = await Order.create(
         [
           {
+            _id: orderId,
             customerId: new Types.ObjectId(customerId),
 
             sellerId: firstProduct.sellerId,
@@ -796,6 +823,8 @@ export const updateOrderStatus = async (
 
   const orderObjectId = new Types.ObjectId(orderId);
 
+  await InventoryMovement.init();
+
   const session = await mongoose.startSession();
 
   let result: OrderResponse | null = null;
@@ -963,18 +992,29 @@ export const updateOrderStatus = async (
       // The status transition and stock restoration share
       // the same transaction.
       if (nextStatus === "cancelled") {
+        const movementAction = role === "customer" ? "order_cancelled" : "seller_declined";
         for (const item of updatedOrder.items) {
-          await Product.updateOne(
-            {
-              _id: item.productId,
-            },
-            {
-              $inc: {
-                stock: item.quantity,
-              },
-            },
-            { session }
+          const restoredProduct = await Product.findOneAndUpdate(
+            { _id: item.productId, sellerId: updatedOrder.sellerId },
+            { $inc: { stock: item.quantity } },
+            { returnDocument: "after", session }
           );
+          if (!restoredProduct) continue;
+          const stockAfter = restoredProduct.stock;
+          const stockBefore = stockAfter - item.quantity;
+          await recordInventoryMovement({
+            productId: item.productId,
+            productName: item.name,
+            sellerId: updatedOrder.sellerId,
+            actorId: actorObjectId,
+            action: movementAction,
+            quantityChange: item.quantity,
+            stockBefore,
+            stockAfter,
+            orderId: updatedOrder._id,
+            reason: note,
+            eventKey: "order:" + updatedOrder._id + ":" + movementAction + ":" + item.productId,
+          }, session);
         }
       }
 
