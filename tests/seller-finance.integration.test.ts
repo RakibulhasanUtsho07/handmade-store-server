@@ -300,9 +300,10 @@ test(
         {
           amount: 185,
           requestKey: randomUUID(),
-          method: "bkash",
+          method: "bank_transfer",
           accountName: "Finance Seller",
           accountNumber: "01700000000",
+          bankName: "Eastern Bank",
         }
       );
       await finance.updateAdminPayout(
