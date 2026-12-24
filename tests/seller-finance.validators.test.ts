@@ -49,6 +49,7 @@ test("bank transfers require a bank name and mobile wallets reject one", () => {
 
 test("payout destination and note reject unsafe or unbounded values", () => {
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, accountNumber: "0170ABC0000" }).success, false);
+  assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, accountNumber: "+++++" }).success, false);
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, accountName: "A" }).success, false);
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, unexpected: true }).success, false);
 });
