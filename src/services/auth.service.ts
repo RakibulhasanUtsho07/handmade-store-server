@@ -1,10 +1,11 @@
-import { hash } from "bcryptjs";
+import { compare, hash } from "bcryptjs";
 
 import User, {
   type UserRole,
 } from "../models/user.model.js";
 
 import type {
+  LoginInput,
   RegisterInput,
 } from "../validators/auth.validators.js";
 
@@ -28,12 +29,23 @@ const isDuplicateKeyError = (
   );
 };
 
+const toPublicUser = (user: {
+  _id: { toString(): string };
+  name: string;
+  email: string;
+  role: UserRole;
+}): PublicUser => ({
+  id: user._id.toString(),
+  name: user.name,
+  email: user.email,
+  role: user.role,
+});
+
 export const registerCustomer = async (
   input: RegisterInput
 ): Promise<PublicUser> => {
   const email = input.email.toLowerCase().trim();
 
-  // Ensure unique database indexes are initialized.
   await User.init();
 
   const existingUser = await User.exists({ email });
@@ -45,7 +57,6 @@ export const registerCustomer = async (
     );
   }
 
-  // Hash password before saving.
   const passwordHash = await hash(input.password, 12);
 
   try {
@@ -57,12 +68,7 @@ export const registerCustomer = async (
       isBlocked: false,
     });
 
-    return {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    };
+    return toPublicUser(user);
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       throw new AppError(
@@ -73,4 +79,45 @@ export const registerCustomer = async (
 
     throw error;
   }
+};
+
+export const loginUser = async (
+  input: LoginInput
+): Promise<PublicUser> => {
+  const email = input.email.toLowerCase().trim();
+
+  // Password hash is excluded by default in the User model.
+  const user = await User.findOne({ email }).select(
+    "+passwordHash"
+  );
+
+  // Use identical credential failure responses for unknown
+  // users, incorrect passwords and passwordless accounts.
+  if (!user || !user.passwordHash) {
+    throw new AppError(
+      401,
+      "Invalid email or password."
+    );
+  }
+
+  const passwordMatches = await compare(
+    input.password,
+    user.passwordHash
+  );
+
+  if (!passwordMatches) {
+    throw new AppError(
+      401,
+      "Invalid email or password."
+    );
+  }
+
+  if (user.isBlocked) {
+    throw new AppError(
+      403,
+      "Your account has been blocked."
+    );
+  }
+
+  return toPublicUser(user);
 };

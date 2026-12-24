@@ -1,8 +1,20 @@
 import type { RequestHandler } from "express";
 
-import { registerCustomer } from "../services/auth.service.js";
+import {
+  loginUser,
+  registerCustomer,
+} from "../services/auth.service.js";
 
-import type { RegisterInput } from "../validators/auth.validators.js";
+import type {
+  LoginInput,
+  RegisterInput,
+} from "../validators/auth.validators.js";
+
+import {
+  createSessionToken,
+  getSessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from "../utils/authToken.js";
 
 export const registerController: RequestHandler = async (
   req,
@@ -14,11 +26,32 @@ export const registerController: RequestHandler = async (
 
   res.status(201).json({
     success: true,
-
     message: "Customer account created successfully.",
+    data: { user },
+  });
+};
 
-    data: {
-      user,
-    },
+export const loginController: RequestHandler = async (
+  req,
+  res
+) => {
+  const input = req.body as LoginInput;
+
+  const user = await loginUser(input);
+
+  const token = createSessionToken(user.id);
+
+  res.setHeader("Cache-Control", "no-store");
+
+  res.cookie(
+    SESSION_COOKIE_NAME,
+    token,
+    getSessionCookieOptions()
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Login successful.",
+    data: { user },
   });
 };

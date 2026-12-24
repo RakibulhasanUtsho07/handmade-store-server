@@ -30,3 +30,27 @@ test("Registration rejects invalid email", async () => {
   assert.equal(response.status, 400);
   assert.equal(response.body.success, false);
 });
+test("Login rejects invalid email", async () => {
+  const response = await request(app)
+    .post("/api/auth/login")
+    .send({
+      email: "invalid-email",
+      password: "SecurePass123!",
+    });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.success, false);
+});
+
+test("Login rejects client-selected role", async () => {
+  const response = await request(app)
+    .post("/api/auth/login")
+    .send({
+      email: "maker@example.com",
+      password: "SecurePass123!",
+      role: "admin",
+    });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.success, false);
+});
