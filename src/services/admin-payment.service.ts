@@ -12,6 +12,7 @@ import Product from "../models/product.model.js";
 import User from "../models/user.model.js";
 import InventoryMovement from "../models/inventory-movement.model.js";
 import { recordInventoryMovement } from "./inventory-ledger.service.js";
+import { ensureSellerWallet, debitConfirmedOrderRefund } from "./seller-finance.service.js";
 
 import type {
   OrderRecord,
@@ -1395,6 +1396,10 @@ export const createAdminPaymentService = (
       );
     }
 
+    if (gatewayResult.status === "refunded") {
+      await ensureSellerWallet(order.sellerId);
+    }
+
     const now = getNow();
 
     const setFields: Record<string, unknown> = {
@@ -1454,37 +1459,49 @@ export const createAdminPaymentService = (
         "SSLCommerz reported a cancelled refund. Payment was not marked refunded.";
     }
 
-    const updated = await Order.updateOne(
-      {
-        _id: orderObjectId,
-
-        "payment.refund.refundReferenceId":
-          refund.refundReferenceId,
-
-        "payment.status": {
-          $in: ["refund_due", "refunded"],
-        },
-      },
-      {
-        $set: setFields,
-
-        $push: {
-          "payment.auditHistory": {
-            action: auditAction,
-            actorId: adminObjectId,
-            note: auditNote,
-            reference: refund.refundReferenceId,
-            at: now,
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updatedOrder = await Order.findOneAndUpdate(
+          {
+            _id: orderObjectId,
+            "payment.refund.refundReferenceId": refund.refundReferenceId,
+            "payment.status": { $in: ["refund_due", "refunded"] },
           },
-        },
-      }
-    );
+          {
+            $set: setFields,
+            $push: {
+              "payment.auditHistory": {
+                action: auditAction,
+                actorId: adminObjectId,
+                note: auditNote,
+                reference: refund.refundReferenceId,
+                at: now,
+              },
+            },
+          },
+          { returnDocument: "after", session }
+        );
 
-    if (updated.matchedCount !== 1) {
-      throw new AppError(
-        409,
-        "Refund changed during status verification. Refresh and try again."
-      );
+        if (!updatedOrder) {
+          throw new AppError(
+            409,
+            "Refund changed during status verification. Refresh and try again."
+          );
+        }
+
+        if (gatewayResult.status === "refunded" && updatedOrder.payment.refund) {
+          await debitConfirmedOrderRefund(
+            updatedOrder._id,
+            updatedOrder.sellerId,
+            updatedOrder.payment.refund.amount,
+            adminObjectId,
+            session
+          );
+        }
+      });
+    } finally {
+      await session.endSession();
     }
 
     return getPayment(orderObjectId.toString());
