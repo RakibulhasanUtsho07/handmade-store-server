@@ -83,34 +83,50 @@ export const parseGoogleIdentity = (
   };
 };
 
-const verifyGoogleIdentity = async (
-  idToken: string
-): Promise<GoogleIdentity> => {
-  if (!env.GOOGLE_CLIENT_ID) {
-    throw new AppError(
-      503,
-      "Google sign-in is not configured on this server."
-    );
-  }
+type GoogleTokenVerification = (
+  idToken: string,
+  audience: string
+) => Promise<TokenPayload | undefined>;
 
-  try {
-    const ticket = await googleOAuthClient.verifyIdToken({
-      idToken,
-      audience: env.GOOGLE_CLIENT_ID,
-    });
-
-    return parseGoogleIdentity(ticket.getPayload());
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
+export const createGoogleIdentityVerifier = (
+  clientId: string | undefined,
+  verifyToken: GoogleTokenVerification
+) => {
+  return async (idToken: string): Promise<GoogleIdentity> => {
+    if (!clientId) {
+      throw new AppError(
+        503,
+        "Google sign-in is not configured on this server."
+      );
     }
 
-    throw new AppError(
-      401,
-      "Google identity token is invalid or expired."
-    );
-  }
+    try {
+      const payload = await verifyToken(idToken, clientId);
+      return parseGoogleIdentity(payload);
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+
+      throw new AppError(
+        401,
+        "Google identity token is invalid or expired."
+      );
+    }
+  };
 };
+
+const verifyGoogleIdentity = createGoogleIdentityVerifier(
+  env.GOOGLE_CLIENT_ID,
+  async (idToken, audience) => {
+    const ticket = await googleOAuthClient.verifyIdToken({
+      idToken,
+      audience,
+    });
+
+    return ticket.getPayload();
+  }
+);
 
 const googleAuthRepository: GoogleAuthRepository = {
   findByGoogleId: async (googleId) =>
