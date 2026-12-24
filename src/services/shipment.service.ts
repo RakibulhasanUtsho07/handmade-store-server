@@ -77,8 +77,7 @@ const ALLOWED_TRANSITIONS: Record<ShipmentStatus, readonly ShipmentStatus[]> = {
   in_transit: ["out_for_delivery", "delivery_failed"],
   out_for_delivery: ["delivered", "delivery_failed"],
   delivered: [],
-  delivery_failed: ["out_for_delivery", "returned"],
-  returned: [],
+  delivery_failed: ["out_for_delivery"],
 };
 
 const toResponse = (
