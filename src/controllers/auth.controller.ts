@@ -6,9 +6,11 @@ import {
   registerCustomer,
 } from "../services/auth.service.js";
 import { AppError } from "../utils/appError.js";
+import { googleLoginUser } from "../services/google-auth.service.js";
 import type {
   LoginInput,
   RegisterInput,
+  GoogleLoginInput,
 } from "../validators/auth.validators.js";
 
 import {
@@ -119,3 +121,30 @@ export const createLogoutController = (
 };
 
 export const logoutController = createLogoutController();
+
+
+export const createGoogleLoginController = (
+  login: typeof googleLoginUser = googleLoginUser
+): RequestHandler => {
+  return async (req, res) => {
+    const input = req.body as GoogleLoginInput;
+    const { user, sessionVersion } = await login(input.idToken);
+
+    const token = createSessionToken(user.id, sessionVersion);
+
+    res.setHeader("Cache-Control", "no-store");
+    res.cookie(
+      SESSION_COOKIE_NAME,
+      token,
+      getSessionCookieOptions()
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Google sign-in successful.",
+      data: { user },
+    });
+  };
+};
+
+export const googleLoginController = createGoogleLoginController();
