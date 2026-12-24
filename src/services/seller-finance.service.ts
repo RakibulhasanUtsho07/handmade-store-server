@@ -30,7 +30,7 @@ export const amountToPaisa = (amount: number): number => {
   }
   const scaled = amount * 100;
   const paisa = Math.round(scaled);
-  if (!Number.isSafeInteger(paisa) || Math.abs(scaled - paisa) > 0.000001) {
+  if (paisa < 1 || !Number.isSafeInteger(paisa) || Math.abs(scaled - paisa) > 0.000001) {
     throw new AppError(400, "Amount must have at most two decimal places.");
   }
   return paisa;
