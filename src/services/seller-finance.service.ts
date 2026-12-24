@@ -611,6 +611,12 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
         if (!payout) throw new AppError(404, "Payout request not found.");
 
         const now = new Date();
+        const historyAction =
+          input.action === "approve"
+            ? "approved"
+            : input.action === "reject"
+              ? "rejected"
+              : "paid";
         const setFields: Record<string, unknown> = {
           reviewedBy: adminObjectId,
           reviewedAt: now,
@@ -700,7 +706,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             $set: setFields,
             $push: {
               history: {
-                action: input.action,
+                action: historyAction,
                 actorId: adminObjectId,
                 note: input.note,
                 ...(input.payoutReference ? { reference: input.payoutReference } : {}),
