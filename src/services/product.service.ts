@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 
 import Product from "../models/product.model.js";
 import { AppError } from "../utils/appError.js";
+import { expirePendingOrders } from "./order.service.js";
 
 import type {
   CreateProductInput,
@@ -56,6 +57,9 @@ export interface ProductRepository {
     sellerId: string
   ): Promise<boolean>;
 }
+
+export type ExpirePendingOrders = () => Promise<unknown>;
+
 const toPublicProduct = (product: {
   _id: { toString(): string };
   sellerId: { toString(): string };
@@ -111,21 +115,21 @@ const productRepository: ProductRepository = {
         : {}),
     };
 
-const sort: Record<string, 1 | -1> =
-  query.sort === "price_asc"
-    ? {
-        price: 1,
-        _id: 1,
-      }
-    : query.sort === "price_desc"
-      ? {
-          price: -1,
-          _id: 1,
-        }
-      : {
-          createdAt: -1,
-          _id: 1,
-        };
+    const sort: Record<string, 1 | -1> =
+      query.sort === "price_asc"
+        ? {
+            price: 1,
+            _id: 1,
+          }
+        : query.sort === "price_desc"
+          ? {
+              price: -1,
+              _id: 1,
+            }
+          : {
+              createdAt: -1,
+              _id: 1,
+            };
 
     const [documents, total] = await Promise.all([
       Product.find(filter)
@@ -179,7 +183,7 @@ const sort: Record<string, 1 | -1> =
         $set: input,
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select(
@@ -226,9 +230,17 @@ export interface ProductService {
 }
 
 export const createProductService = (
-  repository: ProductRepository = productRepository
+  repository: ProductRepository = productRepository,
+  expireOrders: ExpirePendingOrders =
+    repository === productRepository
+      ? expirePendingOrders
+      : async () => undefined
 ): ProductService => ({
   async listProducts(query) {
+    // Expire overdue pending orders before reading product stock.
+    // If expiration fails, do not return potentially stale stock data.
+    await expireOrders();
+
     const { products, total } =
       await repository.listProducts(query);
 

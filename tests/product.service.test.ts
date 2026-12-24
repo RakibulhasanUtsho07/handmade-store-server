@@ -284,3 +284,73 @@ test("Rejects delete when seller does not own product", async () => {
       error.statusCode === 404
   );
 });
+
+test("Expires overdue orders before listing products", async () => {
+  const executionOrder: string[] = [];
+
+  const service = createProductService(
+    createRepository({
+      listProducts: async () => {
+        executionOrder.push("list-products");
+
+        return {
+          products: [sampleProduct],
+          total: 1,
+        };
+      },
+    }),
+    async () => {
+      executionOrder.push("expire-orders");
+
+      return {
+        expiredCount: 2,
+      };
+    }
+  );
+
+  await service.listProducts({
+    page: 1,
+    limit: 10,
+    sort: "newest",
+  });
+
+  assert.deepEqual(executionOrder, [
+    "expire-orders",
+    "list-products",
+  ]);
+});
+
+test("Does not list products when order expiration fails", async () => {
+  const expirationError = new Error(
+    "Could not expire pending orders."
+  );
+
+  let listProductsCalled = false;
+
+  const service = createProductService(
+    createRepository({
+      listProducts: async () => {
+        listProductsCalled = true;
+
+        return {
+          products: [sampleProduct],
+          total: 1,
+        };
+      },
+    }),
+    async () => {
+      throw expirationError;
+    }
+  );
+
+  await assert.rejects(
+    service.listProducts({
+      page: 1,
+      limit: 10,
+      sort: "newest",
+    }),
+    (error: unknown) => error === expirationError
+  );
+
+  assert.equal(listProductsCalled, false);
+});

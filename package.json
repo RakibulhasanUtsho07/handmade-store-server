@@ -4,8 +4,7 @@
   "description": "",
   "main": "index.js",
 "scripts": {
-  "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts tests/admin.validators.test.ts tests/admin.service.test.ts tests/admin.routes.test.ts tests/product.validators.test.ts tests/product.service.test.ts tests/product.routes.test.ts",
-  "start": "node dist/src/server.js",
+  "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts tests/admin.validators.test.ts tests/admin.service.test.ts tests/admin.routes.test.ts tests/product.validators.test.ts tests/product.service.test.ts tests/product.routes.test.ts tests/order.validators.test.ts tests/order.routes.test.ts",
   "build": "tsc -p tsconfig.json",
   "typecheck": "tsc --noEmit -p tsconfig.json",
   "seed:admin": "tsx src/scripts/seed-admin.ts"

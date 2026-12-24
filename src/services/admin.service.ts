@@ -125,7 +125,7 @@ const adminUserRepository: AdminUserRepository = {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select("name email role isBlocked");
@@ -145,7 +145,7 @@ const adminUserRepository: AdminUserRepository = {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select("name email role isBlocked");
