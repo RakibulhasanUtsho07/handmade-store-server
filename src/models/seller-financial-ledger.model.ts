@@ -5,6 +5,7 @@ export const SELLER_LEDGER_TYPES = [
   "refund_debit",
   "payout_reserved",
   "payout_released",
+  "payout_paid",
 ] as const;
 
 export type SellerLedgerType = (typeof SELLER_LEDGER_TYPES)[number];
