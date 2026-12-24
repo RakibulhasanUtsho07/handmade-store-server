@@ -484,8 +484,28 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
 
     const payoutId = new Types.ObjectId();
     const session = await mongoose.startSession();
+    let idempotentPayout: any = null;
     try {
       await session.withTransaction(async () => {
+        // A concurrent retry may have committed after the initial lookup.
+        // Re-check inside every transaction attempt before reserving funds.
+        idempotentPayout = null;
+        const existingInTransaction = await SellerPayout.findOne({
+          sellerId: sellerObjectId,
+          requestKey: normalizedRequestKey,
+        }).select("+accountNumber").session(session).lean();
+
+        if (existingInTransaction) {
+          if (!sameRequest(existingInTransaction)) {
+            throw new AppError(
+              409,
+              "This payout request key was already used with different details."
+            );
+          }
+          idempotentPayout = existingInTransaction;
+          return;
+        }
+
         const walletUpdate = await SellerWallet.updateOne(
           {
             sellerId: sellerObjectId,
@@ -543,6 +563,9 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
           { session }
         );
       });
+      if (idempotentPayout) {
+        return { payout: mapPayout(idempotentPayout), idempotent: true };
+      }
     } catch (error) {
       if (!isDuplicateKeyError(error)) throw error;
       const duplicate = await SellerPayout.findOne({
