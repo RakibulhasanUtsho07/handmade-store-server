@@ -6,6 +6,7 @@ import Product from "../models/product.model.js";
 import Cart from "../models/cart.model.js";
 import InventoryMovement from "../models/inventory-movement.model.js";
 import { recordInventoryMovement } from "./inventory-ledger.service.js";
+import { ensureSellerWallet, creditCompletedOrderEarning } from "./seller-finance.service.js";
 
 import { AppError } from "../utils/appError.js";
 
@@ -825,6 +826,21 @@ export const updateOrderStatus = async (
 
   await InventoryMovement.init();
 
+  // Initialize the seller wallet before the completion transaction. The
+  // monetary credit itself is committed atomically with the order transition.
+  if (role === "seller" && input.status === "completed") {
+    const completionCandidate = await Order.findById(orderObjectId)
+      .select("_id sellerId status")
+      .lean();
+    if (
+      completionCandidate &&
+      completionCandidate.sellerId.equals(actorObjectId) &&
+      completionCandidate.status === "approved"
+    ) {
+      await ensureSellerWallet(completionCandidate.sellerId);
+    }
+  }
+
   const session = await mongoose.startSession();
 
   let result: OrderResponse | null = null;
@@ -940,6 +956,13 @@ export const updateOrderStatus = async (
         );
       }
 
+      if (nextStatus === "completed" && currentPaymentStatus !== "paid") {
+        throw new AppError(
+          409,
+          "Only a verified paid order can be completed."
+        );
+      }
+
       const setFields: Record<string, unknown> = {
         status: nextStatus,
       };
@@ -1016,6 +1039,16 @@ export const updateOrderStatus = async (
             eventKey: "order:" + updatedOrder._id + ":" + movementAction + ":" + item.productId,
           }, session);
         }
+      }
+
+      if (nextStatus === "completed") {
+        await creditCompletedOrderEarning(
+          updatedOrder._id,
+          updatedOrder.sellerId,
+          updatedOrder.total,
+          updatedOrder.payment.status,
+          session
+        );
       }
 
       result = toOrderResponse(updatedOrder);
