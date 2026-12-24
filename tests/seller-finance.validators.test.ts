@@ -73,6 +73,7 @@ test("finance query validators apply pagination defaults and reject unknown inpu
   assert.deepEqual(sellerPayoutsQuerySchema.parse({}), { page: 1, limit: 20 });
   assert.deepEqual(adminPayoutsQuerySchema.parse({}), { page: 1, limit: 20 });
   assert.equal(sellerLedgerQuerySchema.safeParse({ limit: 500 }).success, false);
+  assert.equal(sellerLedgerQuerySchema.safeParse({ type: "payout_paid" }).success, true);
   assert.equal(sellerPayoutsQuerySchema.safeParse({ status: "processing" }).success, false);
   assert.equal(adminPayoutsQuerySchema.safeParse({ sellerId: "invalid" }).success, false);
 });
