@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { TokenPayload } from "google-auth-library";
 
 import {
+  createGoogleIdentityVerifier,
   createGoogleLoginService,
   parseGoogleIdentity,
   type GoogleAuthRepository,
@@ -255,4 +256,64 @@ test("does not create an account when identity verification fails", async () => 
   );
 
   assert.equal(users.length, 0);
+});
+
+
+test("verifies the Google ID token against the configured OAuth client audience", async () => {
+  let receivedToken = "";
+  let receivedAudience = "";
+
+  const verifyIdentity = createGoogleIdentityVerifier(
+    "handmade-store-web-client-id",
+    async (idToken, audience) => {
+      receivedToken = idToken;
+      receivedAudience = audience;
+      return {
+        sub: "google-subject-verified",
+        email: "verified@example.com",
+        email_verified: true,
+        name: "Verified User",
+      } as TokenPayload;
+    }
+  );
+
+  const verified = await verifyIdentity("signed-google-id-token");
+
+  assert.equal(receivedToken, "signed-google-id-token");
+  assert.equal(receivedAudience, "handmade-store-web-client-id");
+  assert.equal(verified.subject, "google-subject-verified");
+});
+
+test("returns service unavailable when Google OAuth is not configured", async () => {
+  let verifierCalled = false;
+  const verifyIdentity = createGoogleIdentityVerifier(
+    undefined,
+    async () => {
+      verifierCalled = true;
+      return undefined;
+    }
+  );
+
+  await assert.rejects(
+    () => verifyIdentity("signed-google-id-token"),
+    (error: unknown) =>
+      error instanceof AppError && error.statusCode === 503
+  );
+
+  assert.equal(verifierCalled, false);
+});
+
+test("normalizes Google token verification failures to unauthorized", async () => {
+  const verifyIdentity = createGoogleIdentityVerifier(
+    "handmade-store-web-client-id",
+    async () => {
+      throw new Error("Google certificate endpoint unavailable");
+    }
+  );
+
+  await assert.rejects(
+    () => verifyIdentity("invalid-token"),
+    (error: unknown) =>
+      error instanceof AppError && error.statusCode === 401
+  );
 });
