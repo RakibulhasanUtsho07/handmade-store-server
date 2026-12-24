@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from "mongoose";
+import { type FilterQuery } from "mongoose";
 import Product, { type ProductRecord } from "../models/product.model.js";
 import User from "../models/user.model.js";
 import type { AdminInventoryQuery } from "../validators/admin-inventory.validators.js";
