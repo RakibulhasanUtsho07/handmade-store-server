@@ -29,8 +29,7 @@ export const createShipmentSchema = z
       }, "Tracking URL must use HTTPS.")
       .optional(),
     estimatedDeliveryAt: z
-      .string()
-      .datetime({ offset: true })
+      .iso.datetime({ offset: true })
       .transform((value) => new Date(value))
       .optional(),
   })
@@ -46,7 +45,6 @@ export const updateShipmentStatusSchema = z
       "out_for_delivery",
       "delivered",
       "delivery_failed",
-      "returned",
     ]),
     note: z.string().trim().min(3).max(300).optional(),
     location: z.string().trim().min(2).max(120).optional(),
