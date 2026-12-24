@@ -739,9 +739,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     } finally {
       await session.endSession();
     }
-    const refreshed = await SellerPayout.findById(payoutObjectId)
-      .select("+accountNumber")
-      .lean();
+    const refreshed = await SellerPayout.findById(payoutObjectId).lean();
     if (!refreshed) throw new AppError(404, "Payout request not found.");
     return mapPayout(refreshed);
   },
