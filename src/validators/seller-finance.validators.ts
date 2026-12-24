@@ -14,7 +14,16 @@ export const sellerPayoutsQuerySchema = z.object({
 }).strict();
 export type SellerPayoutsQuery = z.infer<typeof sellerPayoutsQuerySchema>;
 
-const accountNumberSchema = z.string().trim().min(5).max(40).regex(/^[0-9+ -]+$/, "Account number contains unsupported characters.");
+const accountNumberSchema = z
+  .string()
+  .trim()
+  .min(5)
+  .max(40)
+  .regex(/^[0-9+ -]+$/, "Account number contains unsupported characters.")
+  .refine(
+    (value) => value.replace(/\\D/g, "").length >= 5,
+    "Account number must contain at least five digits."
+  );
 
 export const createSellerPayoutSchema = z.object({
   amount: z.coerce.number().finite().positive().max(100000000).refine(
