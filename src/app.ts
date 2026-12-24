@@ -18,6 +18,8 @@ import cartRoutes from "./routes/cart.routes.js";
 import inventoryRoutes from "./routes/inventory.routes.js";
 import shipmentRoutes from "./routes/shipment.routes.js";
 import sellerStorefrontRoutes from "./routes/seller-storefront.routes.js";
+import sellerFinanceRoutes from "./routes/seller-finance.routes.js";
+import adminPayoutRoutes from "./routes/admin-payout.routes.js";
 import { notFoundHandler } from "./middleware/notFound.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 
@@ -52,6 +54,7 @@ if (env.NODE_ENV !== "test") {
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminPaymentRoutes);
+app.use("/api/admin/payouts", adminPayoutRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
@@ -61,6 +64,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api", inventoryRoutes);
 app.use("/api/shipments", shipmentRoutes);
+app.use("/api/sellers", sellerFinanceRoutes);
 app.use("/api/sellers", sellerStorefrontRoutes);
 
 app.use(notFoundHandler);
