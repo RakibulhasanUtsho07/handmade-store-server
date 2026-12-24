@@ -152,7 +152,8 @@ export const creditCompletedOrderEarning = async (
   sellerId: Types.ObjectId,
   total: number,
   paymentStatus: string,
-  session: mongoose.ClientSession
+  session: mongoose.ClientSession,
+  actorId?: Types.ObjectId
 ): Promise<boolean> => {
   if (paymentStatus !== "paid") {
     throw new AppError(409, "Only a verified paid order can create seller earnings.");
@@ -185,6 +186,7 @@ export const creditCompletedOrderEarning = async (
       currency: "BDT",
       eventKey,
       note: "Gross proceeds from a completed and paid order. No platform commission is configured.",
+      ...(actorId ? { actorId } : {}),
     }],
     { session }
   );
@@ -533,6 +535,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             currency: "BDT",
             eventKey: `payout:${payoutId.toString()}:reserved`,
             note: "Seller payout requested; funds moved from available to reserved balance.",
+            actorId: sellerObjectId,
           }],
           { session }
         );
@@ -773,7 +776,8 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             order.sellerId,
             order.total,
             order.payment.status,
-            session
+            session,
+            adminObjectId
           );
         });
         if (didCredit) credited += 1;
