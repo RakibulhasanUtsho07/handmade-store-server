@@ -3,9 +3,12 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
+
 import authRoutes from "./routes/auth.routes.js";
-import { env } from "./config/env.js";
+import adminRoutes from "./routes/admin.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+
+import { env } from "./config/env.js";
 
 import { notFoundHandler } from "./middleware/notFound.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
@@ -26,7 +29,13 @@ app.use(
 app.use(cookieParser());
 
 app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: false, limit: "10kb" }));
+
+app.use(
+  express.urlencoded({
+    extended: false,
+    limit: "10kb",
+  })
+);
 
 if (env.NODE_ENV !== "test") {
   app.use(morgan("dev"));
@@ -34,6 +43,7 @@ if (env.NODE_ENV !== "test") {
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
