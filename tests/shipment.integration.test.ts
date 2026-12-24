@@ -153,6 +153,35 @@ test(
         { carrier: "Pathao Courier", trackingNumber: "PT-IT-0002" }
       );
 
+      // A seller cannot change another seller's shipment, even with a valid order ID.
+      await assertAppError(
+        () =>
+          shipmentService.updateShipmentStatus(
+            otherSeller._id.toString(),
+            order._id.toString(),
+            { status: "shipped" }
+          ),
+        404
+      );
+
+      // Failed deliveries can be retried, but only through the permitted transition.
+      await shipmentService.updateShipmentStatus(
+        otherSeller._id.toString(),
+        otherOrder._id.toString(),
+        { status: "shipped" }
+      );
+      await shipmentService.updateShipmentStatus(
+        otherSeller._id.toString(),
+        otherOrder._id.toString(),
+        { status: "delivery_failed", note: "Customer unavailable." }
+      );
+      const retriedShipment = await shipmentService.updateShipmentStatus(
+        otherSeller._id.toString(),
+        otherOrder._id.toString(),
+        { status: "out_for_delivery" }
+      );
+      assert.equal(retriedShipment.status, "out_for_delivery");
+
       assert.equal(
         (await shipmentService.getShipment(
           customer._id.toString(),
