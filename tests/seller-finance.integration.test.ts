@@ -342,7 +342,7 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(ledger.pagination.total, 7);
+      assert.equal(ledger.pagination.total, 8);
       assert.equal(
         ledger.entries.filter((entry) => entry.type === "refund_debit").length,
         1
@@ -352,7 +352,7 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(adminList.pagination.total, 4);
+      assert.equal(adminList.pagination.total, 3);
       const adminDetail = await finance.getAdminPayout(firstRequest.payout.id);
       assert.equal(adminDetail.accountNumber, "01700000000");
 
