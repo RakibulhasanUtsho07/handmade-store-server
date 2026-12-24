@@ -4,7 +4,7 @@ import {
   loginUser,
   registerCustomer,
 } from "../services/auth.service.js";
-
+import { AppError } from "../utils/appError.js";
 import type {
   LoginInput,
   RegisterInput,
@@ -57,6 +57,28 @@ export const loginController: RequestHandler = async (
   res.status(200).json({
     success: true,
     message: "Login successful.",
+    data: {
+      user,
+    },
+  });
+};
+export const meController: RequestHandler = (
+  req,
+  res
+) => {
+  const user = req.authUser;
+
+  if (!user) {
+    throw new AppError(
+      401,
+      "Authentication required."
+    );
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+
+  res.status(200).json({
+    success: true,
     data: {
       user,
     },

@@ -3,9 +3,10 @@ import { rateLimit } from "express-rate-limit";
 
 import {
   loginController,
+  meController,
   registerController,
 } from "../controllers/auth.controller.js";
-
+import { verifyToken } from "../middleware/verifyToken.middleware.js";
 import { validateBody } from "../middleware/validateBody.middleware.js";
 
 import {
@@ -36,6 +37,12 @@ const loginLimiter = rateLimit({
     message: "Too many login attempts. Please try again later.",
   },
 });
+
+router.get(
+  "/me",
+  verifyToken,
+  meController
+);
 
 router.post(
   "/register",

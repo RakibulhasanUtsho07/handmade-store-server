@@ -54,3 +54,21 @@ test("Login rejects client-selected role", async () => {
   assert.equal(response.status, 400);
   assert.equal(response.body.success, false);
 });
+
+test("GET /api/auth/me rejects unauthenticated requests", async () => {
+  const response = await request(app)
+    .get("/api/auth/me");
+
+  assert.equal(response.status, 401);
+});
+
+test("GET /api/auth/me rejects malformed session cookies", async () => {
+  const response = await request(app)
+    .get("/api/auth/me")
+    .set(
+      "Cookie",
+      "handmade_store_session=invalid-token"
+    );
+
+  assert.equal(response.status, 401);
+});
