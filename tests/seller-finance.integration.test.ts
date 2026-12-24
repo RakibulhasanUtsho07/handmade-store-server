@@ -283,7 +283,7 @@ test(
       const duplicateReferenceRequest = await finance.createPayout(
         seller._id.toString(),
         {
-          amount: 10,
+          amount: 185,
           requestKey: randomUUID(),
           method: "bkash",
           accountName: "Finance Seller",
@@ -312,14 +312,11 @@ test(
         duplicateReferenceRequest.payout.id
       );
       assert.equal(stillApproved.status, "approved");
-      await finance.updateAdminPayout(
-        admin._id.toString(),
-        duplicateReferenceRequest.payout.id,
-        { action: "reject", note: "Release reference-collision test reservation." }
-      );
+      // Keep this payout approved and reserved until after the refund.
+      // The refund then creates a debit larger than the available balance.
       summary = await finance.getEarnings(seller._id.toString());
-      assert.equal(summary.availableBalance, 185);
-      assert.equal(summary.reservedBalance, 0);
+      assert.equal(summary.availableBalance, 0);
+      assert.equal(summary.reservedBalance, 185);
 
       await assert.rejects(
         () => finance.createPayout(seller._id.toString(), {
@@ -382,6 +379,31 @@ test(
         admin._id.toString(),
         earningOrder._id.toString(),
         { action: "check", note: "Confirm already completed refund." }
+      );
+
+      // Refund debt blocks an already-approved reserved payout from being
+      // marked paid. Rejecting it releases the funds back to available balance.
+      await assert.rejects(
+        () => finance.updateAdminPayout(
+          admin._id.toString(),
+          duplicateReferenceRequest.payout.id,
+          {
+            action: "mark_paid",
+            note: "Attempt settlement while refund debt is outstanding.",
+            payoutReference: "BANK-SETTLEMENT-0002",
+          }
+        ),
+        (error: unknown) => error instanceof AppError && error.statusCode === 409
+      );
+      const debtBlockedPayout = await finance.getAdminPayout(
+        admin._id.toString(),
+        duplicateReferenceRequest.payout.id
+      );
+      assert.equal(debtBlockedPayout.status, "approved");
+      await finance.updateAdminPayout(
+        admin._id.toString(),
+        duplicateReferenceRequest.payout.id,
+        { action: "reject", note: "Release payout while refund debit is outstanding." }
       );
 
       summary = await finance.getEarnings(seller._id.toString());
