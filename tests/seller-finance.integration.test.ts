@@ -218,10 +218,14 @@ test(
         sameKeyResults.filter((result) => result.status === "fulfilled").length,
         2
       );
-      const sameKeyPayouts = sameKeyResults.map((result) => {
-        assert.equal(result.status, "fulfilled");
-        return result.value.payout;
-      });
+      const successfulSameKeyResults = sameKeyResults.filter(
+        (result): result is PromiseFulfilledResult<
+          Awaited<ReturnType<typeof finance.createPayout>>
+        > => result.status === "fulfilled"
+      );
+      const sameKeyPayouts = successfulSameKeyResults.map(
+        (result) => result.value.payout
+      );
       assert.equal(sameKeyPayouts[0]?.id, sameKeyPayouts[1]?.id);
       assert.equal(
         await SellerPayout.countDocuments({
