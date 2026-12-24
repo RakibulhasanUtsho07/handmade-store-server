@@ -458,9 +458,10 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     await ensureSellerWallet(sellerObjectId);
 
     const amountPaisa = amountToPaisa(input.amount);
+    const normalizedRequestKey = input.requestKey.toLowerCase();
     const existing = await SellerPayout.findOne({
       sellerId: sellerObjectId,
-      requestKey: input.requestKey,
+      requestKey: normalizedRequestKey,
     }).select("+accountNumber").lean();
 
     const normalizedAccountNumber = input.accountNumber.replace(/[ -]/g, "");
@@ -508,7 +509,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             sellerId: sellerObjectId,
             amountPaisa,
             currency: "BDT",
-            requestKey: input.requestKey,
+            requestKey: normalizedRequestKey,
             method: input.method,
             accountName: input.accountName,
             accountNumber: encryptPayoutAccount(accountNumber),
@@ -544,7 +545,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
       if (!isDuplicateKeyError(error)) throw error;
       const duplicate = await SellerPayout.findOne({
         sellerId: sellerObjectId,
-        requestKey: input.requestKey,
+        requestKey: normalizedRequestKey,
       }).select("+accountNumber").lean();
       if (!duplicate || !sameRequest(duplicate)) {
         throw new AppError(409, "Payout request key conflict. Use a new request key for a different payout.");
