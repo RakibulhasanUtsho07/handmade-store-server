@@ -65,7 +65,7 @@ const service: SellerFinanceService = {
     pagination: { page: query.page, limit: query.limit, total: 1, totalPages: 1 },
   }),
   createPayout: async () => ({ payout, idempotent: false }),
-  listAdminPayouts: async (query) => ({
+  listAdminPayouts: async (_adminId, query) => ({
     payouts: [payout],
     pagination: { page: query.page, limit: query.limit, total: 1, totalPages: 1 },
   }),
