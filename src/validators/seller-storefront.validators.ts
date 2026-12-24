@@ -50,7 +50,18 @@ export const updateStorefrontSchema = z
       .trim()
       .min(7)
       .max(20)
-      .regex(/^\\+?[0-9][0-9\\s()-]*$/)
+      .refine((value) => {
+        const digits = value.startsWith("+") ? value.slice(1) : value;
+        const normalized = digits
+          .split("")
+          .filter((character) => ![" ", "-", "(", ")"].includes(character))
+          .join("");
+        return (
+          normalized.length >= 7 &&
+          normalized.length <= 15 &&
+          [...normalized].every((character) => character >= "0" && character <= "9")
+        );
+      }, "Invalid contact phone number.")
       .nullable()
       .optional(),
     shippingPolicy: nullableText(2000, 10),
