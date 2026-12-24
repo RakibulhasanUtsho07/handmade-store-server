@@ -1,4 +1,6 @@
 import mongoose, { Types, type QueryFilter } from "mongoose";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import { env } from "../config/env.js";
 
 import Order from "../models/order.model.js";
 import type { OrderRecord } from "../models/order.model.js";
@@ -35,6 +37,61 @@ export const amountToPaisa = (amount: number): number => {
 };
 
 const paisaToAmount = (paisa: number): number => paisa / 100;
+
+const getPayoutEncryptionKey = (): Buffer =>
+  createHmac("sha256", env.PAYOUT_ENCRYPTION_KEY ?? env.JWT_SECRET)
+    .update("handmade-store:payout-account:v1")
+    .digest();
+
+const encryptPayoutAccount = (accountNumber: string): string => {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", getPayoutEncryptionKey(), iv);
+  const encrypted = Buffer.concat([
+    cipher.update(accountNumber, "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return [
+    "v1",
+    iv.toString("base64url"),
+    tag.toString("base64url"),
+    encrypted.toString("base64url"),
+  ].join(".");
+};
+
+const decryptPayoutAccount = (value: string): string => {
+  // Legacy plaintext records remain readable for a safe rolling deployment.
+  if (!value.startsWith("v1.")) return value;
+
+  const [version, ivPart, tagPart, encryptedPart, extra] = value.split(".");
+  if (
+    version !== "v1" ||
+    !ivPart ||
+    !tagPart ||
+    !encryptedPart ||
+    extra !== undefined
+  ) {
+    throw new AppError(500, "Stored payout destination cannot be decrypted.");
+  }
+
+  try {
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      getPayoutEncryptionKey(),
+      Buffer.from(ivPart, "base64url")
+    );
+    decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(encryptedPart, "base64url")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    throw new AppError(
+      500,
+      "Payout destination decryption failed. Verify the configured payout encryption key."
+    );
+  }
+};
 
 const validateObjectId = (value: string, label: string): Types.ObjectId => {
   if (!Types.ObjectId.isValid(value)) {
@@ -279,7 +336,7 @@ const mapPayout = (payout: any, revealAccountNumber = false): SellerPayoutItem =
   accountName: payout.accountName,
   accountNumberMasked: payout.accountNumberMasked,
   ...(revealAccountNumber && payout.accountNumber
-    ? { accountNumber: payout.accountNumber }
+    ? { accountNumber: decryptPayoutAccount(payout.accountNumber) }
     : {}),
   bankName: payout.bankName ?? null,
   note: payout.note ?? null,
@@ -401,7 +458,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
       payout.amountPaisa === amountPaisa &&
       payout.method === input.method &&
       payout.accountName === input.accountName &&
-      payout.accountNumber === normalizedAccountNumber &&
+      decryptPayoutAccount(payout.accountNumber) === normalizedAccountNumber &&
       (payout.bankName ?? undefined) === input.bankName;
 
     if (existing) {
@@ -443,7 +500,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             requestKey: input.requestKey,
             method: input.method,
             accountName: input.accountName,
-            accountNumber,
+            accountNumber: encryptPayoutAccount(accountNumber),
             accountNumberMasked,
             ...(input.bankName ? { bankName: input.bankName } : {}),
             ...(input.note ? { note: input.note } : {}),
@@ -605,6 +662,19 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
           if (walletUpdate.matchedCount !== 1) {
             throw new AppError(409, "Reserved seller balance is inconsistent; payout completion was not applied.");
           }
+          await SellerFinancialLedger.create(
+            [{
+              sellerId: payout.sellerId,
+              payoutId: payout._id,
+              type: "payout_paid",
+              amountPaisa: -payout.amountPaisa,
+              currency: "BDT",
+              eventKey: `payout:${payout._id.toString()}:paid`,
+              note: "Reserved funds finalized as paid after admin recorded the transfer reference.",
+              actorId: adminObjectId,
+            }],
+            { session }
+          );
           setFields.status = "paid";
           setFields.payoutReference = input.payoutReference;
           setFields.paidAt = now;
