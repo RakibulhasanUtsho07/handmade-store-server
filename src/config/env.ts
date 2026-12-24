@@ -9,6 +9,14 @@ const optionalSslCredential = z.preprocess(
   z.string().trim().min(1).max(30).optional()
 );
 
+const optionalGoogleClientId = z.preprocess(
+  (value) =>
+    typeof value === "string" && value.trim() === ""
+      ? undefined
+      : value,
+  z.string().trim().min(1).max(512).optional()
+);
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -30,6 +38,8 @@ const envSchema = z
     MONGODB_URI: z.string().trim().min(1),
 
     JWT_SECRET: z.string().min(32),
+
+    GOOGLE_CLIENT_ID: optionalGoogleClientId,
 
     SSLC_STORE_ID: optionalSslCredential,
 
