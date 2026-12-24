@@ -278,6 +278,7 @@ export interface SellerPayoutItem {
   bankName: string | null;
   note: string | null;
   status: string;
+  history: Array<{ action: string; actorId: string; note: string; reference: string | null; at: Date }>;
   reviewedBy: string | null;
   reviewedAt: Date | null;
   reviewNote: string | null;
@@ -341,6 +342,13 @@ const mapPayout = (payout: any, revealAccountNumber = false): SellerPayoutItem =
   bankName: payout.bankName ?? null,
   note: payout.note ?? null,
   status: payout.status,
+  history: (payout.history ?? []).map((event: any) => ({
+    action: event.action,
+    actorId: event.actorId.toString(),
+    note: event.note,
+    reference: event.reference ?? null,
+    at: event.at,
+  })),
   reviewedBy: payout.reviewedBy?.toString() ?? null,
   reviewedAt: payout.reviewedAt ?? null,
   reviewNote: payout.reviewNote ?? null,
@@ -505,6 +513,12 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             ...(input.bankName ? { bankName: input.bankName } : {}),
             ...(input.note ? { note: input.note } : {}),
             status: "requested",
+            history: [{
+              action: "requested",
+              actorId: sellerObjectId,
+              note: input.note ?? "Seller submitted a payout request.",
+              at: new Date(),
+            }],
           }],
           { session }
         );
@@ -682,7 +696,18 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
 
         const updated = await SellerPayout.findOneAndUpdate(
           { _id: payoutObjectId, status: payout.status },
-          { $set: setFields },
+          {
+            $set: setFields,
+            $push: {
+              history: {
+                action: input.action,
+                actorId: adminObjectId,
+                note: input.note,
+                ...(input.payoutReference ? { reference: input.payoutReference } : {}),
+                at: now,
+              },
+            },
+          },
           { returnDocument: "after", runValidators: true, session }
         );
         if (!updated) {
