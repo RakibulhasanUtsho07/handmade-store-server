@@ -155,6 +155,21 @@ test(
       assert.equal(reconciliation.alreadyRecorded, 1);
       assert.equal(reconciliation.hasMore, false);
 
+      const liveEarning = await SellerFinancialLedger.findOne({
+        eventKey: `order:${earningOrder._id.toString()}:earning`,
+      }).lean();
+      const legacyOrder = await Order.findOne({
+        total: 60,
+        status: "completed",
+        sellerId: seller._id,
+      }).lean();
+      assert.ok(legacyOrder);
+      const reconciledEarning = await SellerFinancialLedger.findOne({
+        eventKey: `order:${legacyOrder._id.toString()}:earning`,
+      }).lean();
+      assert.equal(liveEarning?.actorId?.toString(), seller._id.toString());
+      assert.equal(reconciledEarning?.actorId?.toString(), admin._id.toString());
+
       summary = await finance.getEarnings(seller._id.toString());
       assert.equal(summary.availableBalance, 235.25);
       assert.equal(summary.lifetimeEarnings, 235.25);
