@@ -279,6 +279,48 @@ test(
       assert.equal(summary.availableBalance, 185);
       assert.equal(summary.reservedBalance, 0);
 
+      // A bank/mobile transfer reference cannot settle two payouts.
+      const duplicateReferenceRequest = await finance.createPayout(
+        seller._id.toString(),
+        {
+          amount: 10,
+          requestKey: randomUUID(),
+          method: "bkash",
+          accountName: "Finance Seller",
+          accountNumber: "01700000000",
+        }
+      );
+      await finance.updateAdminPayout(
+        admin._id.toString(),
+        duplicateReferenceRequest.payout.id,
+        { action: "approve", note: "Payout approved for reference collision test." }
+      );
+      await assert.rejects(
+        () => finance.updateAdminPayout(
+          admin._id.toString(),
+          duplicateReferenceRequest.payout.id,
+          {
+            action: "mark_paid",
+            note: "Attempt duplicate transfer reference.",
+            payoutReference: "BANK-SETTLEMENT-0001",
+          }
+        ),
+        (error: unknown) => error instanceof AppError && error.statusCode === 409
+      );
+      const stillApproved = await finance.getAdminPayout(
+        admin._id.toString(),
+        duplicateReferenceRequest.payout.id
+      );
+      assert.equal(stillApproved.status, "approved");
+      await finance.updateAdminPayout(
+        admin._id.toString(),
+        duplicateReferenceRequest.payout.id,
+        { action: "reject", note: "Release reference-collision test reservation." }
+      );
+      summary = await finance.getEarnings(seller._id.toString());
+      assert.equal(summary.availableBalance, 185);
+      assert.equal(summary.reservedBalance, 0);
+
       await assert.rejects(
         () => finance.createPayout(seller._id.toString(), {
           amount: 1000,
@@ -351,7 +393,7 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(ledger.pagination.total, 9);
+      assert.equal(ledger.pagination.total, 11);
       assert.equal(
         ledger.entries.filter((entry) => entry.type === "refund_debit").length,
         1
@@ -365,7 +407,7 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(adminList.pagination.total, 3);
+      assert.equal(adminList.pagination.total, 4);
       const adminDetail = await finance.getAdminPayout(admin._id.toString(), firstRequest.payout.id);
       assert.equal(adminDetail.accountNumber, "01700000000");
 
