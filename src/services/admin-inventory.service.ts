@@ -1,4 +1,4 @@
-import { type FilterQuery } from "mongoose";
+import { type QueryFilter } from "mongoose";
 import Product, { type ProductRecord } from "../models/product.model.js";
 import User from "../models/user.model.js";
 import type { AdminInventoryQuery } from "../validators/admin-inventory.validators.js";
@@ -44,7 +44,7 @@ const escapeRegExp = (value: string): string =>
 
 export const adminInventoryService = {
   async listInventory(query: AdminInventoryQuery): Promise<AdminInventoryResult> {
-    const clauses: FilterQuery<ProductRecord>[] = [];
+    const clauses: QueryFilter<ProductRecord>[] = [];
 
     if (query.stock === "in_stock") clauses.push({ stock: { $gt: 0 } });
     if (query.stock === "low_stock") clauses.push({ stock: { $gt: 0, $lte: 5 } });
@@ -67,7 +67,7 @@ export const adminInventoryService = {
       });
     }
 
-    const filter: FilterQuery<ProductRecord> =
+    const filter: QueryFilter<ProductRecord> =
       clauses.length > 0 ? { $and: clauses } : {};
 
     const [documents, total, summaryRows] = await Promise.all([
