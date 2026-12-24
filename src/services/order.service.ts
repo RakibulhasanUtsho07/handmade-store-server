@@ -391,7 +391,7 @@ export const createOrder = async (
 
   // Generate these outside the transaction callback.
   // MongoDB can retry the callback.
-  const transactionId = `HMS-${randomUUID()}`;
+  const transactionId = `HMS${randomUUID().replace(/-/g, "").slice(0, 24)}`;
 
   const createdAt = new Date();
 

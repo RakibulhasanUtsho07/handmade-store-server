@@ -1,18 +1,28 @@
 {
   "name": "handmade-store-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "Handmade Store backend API",
   "main": "index.js",
-"scripts": {
-  "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts tests/admin.validators.test.ts tests/admin.service.test.ts tests/admin.routes.test.ts tests/product.validators.test.ts tests/product.service.test.ts tests/product.routes.test.ts tests/order.validators.test.ts tests/order.routes.test.ts",
-  "build": "tsc -p tsconfig.json",
-  "typecheck": "tsc --noEmit -p tsconfig.json",
-  "seed:admin": "tsx src/scripts/seed-admin.ts"
-},
-  "keywords": [],
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts tests/admin.validators.test.ts tests/admin.service.test.ts tests/admin.routes.test.ts tests/product.validators.test.ts tests/product.service.test.ts tests/product.routes.test.ts tests/order.validators.test.ts tests/order.routes.test.ts tests/sslcommerz.client.test.ts tests/admin-payment.validators.test.ts tests/admin-payment.routes.test.ts",
+    "test:order:integration": "tsx --test tests/order.integration.test.ts",
+    "test:payment:integration": "tsx --test tests/payment.integration.test.ts",
+    "test:integration": "npm run test:order:integration && npm run test:payment:integration && npm run test:admin-payment:integration",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "seed:admin": "tsx src/scripts/seed-admin.ts",
+    "test:admin-payment:integration": "tsx --test tests/admin-payment.integration.test.ts"
+  },
+  "keywords": [
+    "handmade-store",
+    "ecommerce",
+    "express",
+    "typescript",
+    "mongodb"
+  ],
   "author": "",
   "license": "ISC",
-  "type": "module",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
