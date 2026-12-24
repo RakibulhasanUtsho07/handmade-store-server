@@ -7,7 +7,6 @@ export const SHIPMENT_STATUSES = [
   "out_for_delivery",
   "delivered",
   "delivery_failed",
-  "returned",
 ] as const;
 
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
