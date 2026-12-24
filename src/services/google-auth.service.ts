@@ -191,6 +191,10 @@ export const createGoogleLoginService = ({
       const emailUser = await repository.findByEmail(identity.email);
 
       if (emailUser) {
+        if (emailUser.isBlocked) {
+          throw new AppError(403, "Your account has been blocked.");
+        }
+
         if (
           emailUser.googleId &&
           emailUser.googleId !== identity.subject
