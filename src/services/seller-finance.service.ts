@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import mongoose, { Types } from "mongoose";
+import mongoose, { Types, type QueryFilter } from "mongoose";
 
 import Order from "../models/order.model.js";
+import type { OrderRecord } from "../models/order.model.js";
 import SellerWallet from "../models/seller-wallet.model.js";
 import SellerFinancialLedger from "../models/seller-financial-ledger.model.js";
 import SellerPayout from "../models/seller-payout.model.js";
@@ -629,10 +630,12 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     await ensureAdmin(adminObjectId);
     await initializeModels();
 
-    const filter: Record<string, unknown> = {
+    const filter: QueryFilter<OrderRecord> = {
       status: "completed",
       "payment.status": "paid",
-      ...(input.afterOrderId ? { _id: { $gt: new Types.ObjectId(input.afterOrderId) } } : {}),
+      ...(input.afterOrderId
+        ? { _id: { $gt: new Types.ObjectId(input.afterOrderId) } }
+        : {}),
     };
     const orders = await Order.find(filter)
       .select("_id sellerId total payment.status")
