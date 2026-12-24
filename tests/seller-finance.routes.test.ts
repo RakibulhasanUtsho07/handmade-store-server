@@ -156,6 +156,25 @@ test("seller payout requests validate and return HTTP 201", async () => {
   assert.equal(response.body.data.payout.status, "requested");
 });
 
+test("finance authentication does not intercept public seller storefront paths", async () => {
+  const app = express();
+  app.use(express.json());
+  app.use(
+    "/api/sellers",
+    createSellerFinanceRouter(
+      createSellerFinanceControllers(service),
+      authenticate(null)
+    )
+  );
+  app.get("/api/sellers/:slug", (req, res) => {
+    res.status(200).json({ success: true, slug: req.params.slug });
+  });
+
+  const response = await request(app).get("/api/sellers/artisan-corner");
+  assert.equal(response.status, 200);
+  assert.equal(response.body.slug, "artisan-corner");
+});
+
 test("customers, admins and anonymous users cannot access seller finance routes", async () => {
   for (const role of ["customer", "admin", null] as const) {
     const response = await request(sellerApp(role)).get("/api/sellers/me/earnings");
