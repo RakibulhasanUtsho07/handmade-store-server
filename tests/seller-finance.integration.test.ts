@@ -348,12 +348,12 @@ test(
         1
       );
 
-      const adminList = await finance.listAdminPayouts({
+      const adminList = await finance.listAdminPayouts(admin._id.toString(), {
         page: 1,
         limit: 100,
       });
       assert.equal(adminList.pagination.total, 3);
-      const adminDetail = await finance.getAdminPayout(firstRequest.payout.id);
+      const adminDetail = await finance.getAdminPayout(admin._id.toString(), firstRequest.payout.id);
       assert.equal(adminDetail.accountNumber, "01700000000");
 
       // Non-seller accounts cannot inspect seller balances.
