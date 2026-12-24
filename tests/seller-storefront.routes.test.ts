@@ -150,10 +150,10 @@ test("Unauthenticated users cannot manage private storefront settings", async ()
 
 test("Public storefront route rejects invalid slug and query before service calls", async () => {
   const { app, calls } = createTestApp(null);
-  const badSlug = await request(app).get("/api/sellers/../admin");
+  const badSlug = await request(app).get("/api/sellers/invalid_slug!");
   const badQuery = await request(app).get("/api/sellers/artisan-corner?limit=500");
 
-  assert.equal(badSlug.status, 404);
+  assert.equal(badSlug.status, 400);
   assert.equal(badQuery.status, 400);
   assert.deepEqual(calls, []);
 });
