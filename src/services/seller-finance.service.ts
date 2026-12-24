@@ -261,6 +261,7 @@ export interface SellerLedgerItem {
   id: string;
   orderId: string | null;
   payoutId: string | null;
+  actorId: string | null;
   type: string;
   amount: number;
   currency: "BDT";
@@ -323,6 +324,7 @@ const mapLedger = (entry: any): SellerLedgerItem => ({
   id: entry._id.toString(),
   orderId: entry.orderId?.toString() ?? null,
   payoutId: entry.payoutId?.toString() ?? null,
+  actorId: entry.actorId?.toString() ?? null,
   type: entry.type,
   amount: paisaToAmount(entry.amountPaisa),
   currency: "BDT",
