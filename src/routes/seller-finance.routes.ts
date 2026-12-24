@@ -19,12 +19,33 @@ export const createSellerFinanceRouter = (
 ) => {
   const router = Router();
 
-  router.use(authenticate, verifyRole("seller"));
-
-  router.get("/me/earnings", controllers.getEarnings);
-  router.get("/me/ledger", validateQuery(sellerLedgerQuerySchema), controllers.listLedger);
-  router.get("/me/payouts", validateQuery(sellerPayoutsQuerySchema), controllers.listPayouts);
-  router.post("/me/payouts", validateBody(createSellerPayoutSchema), controllers.createPayout);
+  router.get(
+    "/me/earnings",
+    authenticate,
+    verifyRole("seller"),
+    controllers.getEarnings
+  );
+  router.get(
+    "/me/ledger",
+    authenticate,
+    verifyRole("seller"),
+    validateQuery(sellerLedgerQuerySchema),
+    controllers.listLedger
+  );
+  router.get(
+    "/me/payouts",
+    authenticate,
+    verifyRole("seller"),
+    validateQuery(sellerPayoutsQuerySchema),
+    controllers.listPayouts
+  );
+  router.post(
+    "/me/payouts",
+    authenticate,
+    verifyRole("seller"),
+    validateBody(createSellerPayoutSchema),
+    controllers.createPayout
+  );
 
   return router;
 };
