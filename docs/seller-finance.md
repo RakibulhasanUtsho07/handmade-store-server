@@ -7,10 +7,10 @@ All money values are BDT. API amounts are decimal taka, while wallet and ledger 
 - A seller earns the order's **gross order total** only after an order is both `completed` and payment status is `paid`. This is applied by the seller order-completion path and the shipment-delivery completion path.
 - No platform commission or fee schedule is configured in this application. Therefore the gross order total is credited; do not interpret this as a configurable net-of-commission calculation.
 - A deterministic ledger `eventKey` makes earning credits and confirmed refund debits idempotent. The wallet update and ledger insert share a MongoDB transaction.
-- Only a refund reported as `refunded` by SSLCommerz reverses a seller earning. A refund that occurs after payout can make available balance negative; future completed-order earnings offset that debit before another payout can be requested.
+- Only a refund reported as `refunded` by SSLCommerz reverses a seller earning. A refund that occurs after payout can make available balance negative; future completed-order earnings offset that debit before another payout can be requested. An already-approved payout is also blocked from settlement while the seller has a negative available balance; an admin can reject it to release the reservation.
 - Requesting a payout moves money from available to reserved balance. Approval does not move money. Rejection releases the reservation. Marking paid transfers the reservation to the paid-out total and records the transfer reference.
 - Payouts are **manual transfers**. The platform does not send bKash, Nagad or bank transfers automatically. An admin must verify the external transfer and then mark the approved payout as paid with its reference.
-- The finance ledger is an append-only event history. Wallet summary counters are maintained transactionally alongside ledger entries.
+- The finance ledger is an append-only event history with the originating actor recorded on each event. Wallet summary counters are maintained transactionally alongside ledger entries. Lifetime earnings are gross before refund debits; refund totals are shown separately.
 
 ## Seller API
 
@@ -81,7 +81,7 @@ When `hasMore` is true, pass the response's `nextAfterOrderId` as `afterOrderId`
 
 ## Payout destination protection
 
-The full account number is encrypted with AES-256-GCM before it is stored. Responses for seller and admin payout lists contain only the masked value; the full number is decrypted only for an admin payout detail/action response. A dedicated `PAYOUT_ENCRYPTION_KEY` (at least 32 characters) is recommended. If omitted, the key is purpose-derived from `JWT_SECRET`.
+The full account number is encrypted with AES-256-GCM before it is stored. Responses for seller and admin payout lists contain only the masked value; the full number is decrypted only for an admin payout detail response. Payout lists and action responses remain masked. A dedicated `PAYOUT_ENCRYPTION_KEY` (at least 32 characters) is recommended and should be configured before the first payout is created. If omitted, the key is purpose-derived from `JWT_SECRET`.
 
 Keep the selected key stable and store it in a secrets manager. Rotating it without decrypting and re-encrypting existing payout destinations makes those destinations unreadable. Key rotation tooling is not part of this module.
 
