@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 
 import Product from "../models/product.model.js";
+import { expirePendingOrders } from "./order.service.js";
 import SellerStorefront from "../models/seller-storefront.model.js";
 import User from "../models/user.model.js";
 import type { SellerStorefrontRecord } from "../models/seller-storefront.model.js";
@@ -100,7 +101,7 @@ const toProfileResponse = (
 });
 
 const toStorefrontProduct = (
-  product: ProductRecord & { _id: Types.ObjectId }
+  product: Pick<ProductRecord, "name" | "description" | "category" | "price" | "stock" | "imageUrl" | "ratingAverage" | "ratingCount"> & { _id: Types.ObjectId }
 ): StorefrontProduct => ({
   id: product._id.toString(),
   name: product.name,
@@ -275,6 +276,11 @@ export const createSellerStorefrontService = (): SellerStorefrontService => ({
     }
 
     const seller = await getSeller(profile.sellerId);
+
+    // Match the public catalog behavior: never return stock that is stale
+    // because an unpaid order has already passed its reservation window.
+    await expirePendingOrders();
+
     const sort =
       query.sort === "price_asc"
         ? { price: 1 as const, _id: 1 as const }
@@ -302,7 +308,7 @@ export const createSellerStorefrontService = (): SellerStorefrontService => ({
         profile as SellerStorefrontRecord & { _id: Types.ObjectId }
       ),
       products: products.map((product) =>
-        toStorefrontProduct(product as ProductRecord & { _id: Types.ObjectId })
+        toStorefrontProduct(product as Pick<ProductRecord, "name" | "description" | "category" | "price" | "stock" | "imageUrl" | "ratingAverage" | "ratingCount"> & { _id: Types.ObjectId })
       ),
       pagination: {
         page: query.page,
