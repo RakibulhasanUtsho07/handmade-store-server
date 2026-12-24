@@ -165,7 +165,7 @@ test(
         });
 
         if (input.createdAt) {
-          await Order.updateOne(
+          await Order.collection.updateOne(
             { _id: order._id },
             { $set: { createdAt: input.createdAt } }
           );
