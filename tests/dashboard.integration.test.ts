@@ -160,16 +160,17 @@ test(
             currency: "BDT",
             auditHistory: [],
           },
-          createdAt,
-          updatedAt: createdAt,
         });
 
-        if (input.createdAt) {
-          await Order.collection.updateOne(
-            { _id: order._id },
-            { $set: { createdAt: input.createdAt } }
-          );
-        }
+        await Order.collection.updateOne(
+          { _id: order._id },
+          {
+            $set: {
+              createdAt,
+              updatedAt: createdAt,
+            },
+          }
+        );
 
         return order;
       };
