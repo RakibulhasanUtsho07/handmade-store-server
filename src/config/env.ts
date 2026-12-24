@@ -39,6 +39,8 @@ const envSchema = z
 
     JWT_SECRET: z.string().min(32),
 
+    PAYOUT_ENCRYPTION_KEY: z.string().min(32).optional(),
+
     GOOGLE_CLIENT_ID: optionalGoogleClientId,
 
     SSLC_STORE_ID: optionalSslCredential,
