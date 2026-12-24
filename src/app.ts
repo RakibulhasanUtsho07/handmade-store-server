@@ -16,6 +16,7 @@ import reviewRoutes from "./routes/review.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
 import inventoryRoutes from "./routes/inventory.routes.js";
+import shipmentRoutes from "./routes/shipment.routes.js";
 import { notFoundHandler } from "./middleware/notFound.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 
@@ -58,6 +59,7 @@ app.use("/api", reviewRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api", inventoryRoutes);
+app.use("/api/shipments", shipmentRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
