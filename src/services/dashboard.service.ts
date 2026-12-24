@@ -125,7 +125,26 @@ interface UserAggregate {
   blocked: number;
 }
 
+type DashboardOrderSummary = Omit<
+  OrderSummaryAggregate,
+  "_id"
+>;
+
+type DashboardSalesSummary = Omit<
+  SalesAggregate,
+  "_id"
+>;
+
+/** Normalized result consumed by dashboard response formatting. */
 interface DashboardOrderAggregate {
+  summary: DashboardOrderSummary;
+  sales: DashboardSalesSummary;
+  trend: TrendAggregate[];
+  topProducts: TopProductAggregate[];
+}
+
+/** Raw MongoDB $facet result: every facet returns an array. */
+interface DashboardOrderFacetAggregate {
   summary: OrderSummaryAggregate[];
   sales: SalesAggregate[];
   trend: TrendAggregate[];
@@ -204,7 +223,7 @@ const dashboardRepository: DashboardRepository = {
       },
     };
 
-    const [result] = await Order.aggregate<DashboardOrderAggregate>([
+    const [result] = await Order.aggregate<DashboardOrderFacetAggregate>([
       {
         $match: orderMatchFor(actor),
       },
@@ -314,18 +333,45 @@ const dashboardRepository: DashboardRepository = {
     ]);
 
     const empty = emptyOrderSummary();
+    const rawSummary = result?.summary[0];
+    const rawSales = result?.sales[0];
+
+    const summary: DashboardOrderSummary = rawSummary
+      ? {
+          totalOrders: rawSummary.totalOrders,
+          pendingOrders: rawSummary.pendingOrders,
+          paidOrders: rawSummary.paidOrders,
+          approvedOrders: rawSummary.approvedOrders,
+          completedOrders: rawSummary.completedOrders,
+          cancelledOrders: rawSummary.cancelledOrders,
+          totalPayments: rawSummary.totalPayments,
+          pendingPayments: rawSummary.pendingPayments,
+          paidPayments: rawSummary.paidPayments,
+          failedPayments: rawSummary.failedPayments,
+          refundDuePayments: rawSummary.refundDuePayments,
+          underReviewPayments: rawSummary.underReviewPayments,
+          refundedPayments: rawSummary.refundedPayments,
+        }
+      : empty;
+
+    const sales: DashboardSalesSummary = rawSales
+      ? {
+          grossRevenue: rawSales.grossRevenue,
+          paidOrderCount: rawSales.paidOrderCount,
+          averageOrderValue: rawSales.averageOrderValue,
+        }
+      : {
+          grossRevenue: 0,
+          paidOrderCount: 0,
+          averageOrderValue: 0,
+        };
 
     return {
-      summary: result?.summary[0] ?? { _id: null, ...empty },
-      sales: result?.sales[0] ?? {
-        _id: null,
-        grossRevenue: 0,
-        paidOrderCount: 0,
-        averageOrderValue: 0,
-      },
+      summary,
+      sales,
       trend: result?.trend ?? [],
       topProducts: result?.topProducts ?? [],
-    } as DashboardOrderAggregate;
+    };
   },
 
   async getProductMetrics(actor) {
