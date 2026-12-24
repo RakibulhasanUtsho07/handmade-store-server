@@ -180,7 +180,7 @@ export const createSellerStorefrontService = (): SellerStorefrontService => ({
       }
     }
 
-    const setFields: Record<string, unknown> = {};
+    const setFields: Record<string, any> = {};
     const unsetFields: Record<string, 1> = {};
 
     const directFields = [
@@ -227,7 +227,7 @@ export const createSellerStorefrontService = (): SellerStorefrontService => ({
       }
     }
 
-    const update: Record<string, unknown> = {
+    const update: Record<string, any> = {
       $setOnInsert: { sellerId: sellerObjectId },
     };
     if (Object.keys(setFields).length > 0) {
