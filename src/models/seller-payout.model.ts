@@ -83,7 +83,7 @@ const sellerPayoutSchema = new Schema<SellerPayoutRecord>(
       required: true,
       trim: true,
       minlength: 5,
-      maxlength: 40,
+      maxlength: 512,
       select: false,
       immutable: true,
     },
