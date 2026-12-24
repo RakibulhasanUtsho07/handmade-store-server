@@ -27,6 +27,7 @@ test("seller payout validator requires valid UUID idempotency keys and positive 
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, requestKey: "not-a-uuid" }).success, false);
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, amount: 0 }).success, false);
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, amount: 1.001 }).success, false);
+  assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, amount: 0.000000005 }).success, false);
   assert.equal(createSellerPayoutSchema.safeParse({ ...validPayout, amount: 100000001 }).success, false);
 });
 
