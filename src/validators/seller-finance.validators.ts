@@ -18,8 +18,13 @@ const accountNumberSchema = z.string().trim().min(5).max(40).regex(/^[0-9+ -]+$/
 
 export const createSellerPayoutSchema = z.object({
   amount: z.coerce.number().finite().positive().max(100000000).refine(
-    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001,
-    "Amount must have at most two decimal places."
+    (value) => {
+      const paisa = Math.round(value * 100);
+      return paisa >= 1 &&
+        Number.isSafeInteger(paisa) &&
+        Math.abs(value * 100 - paisa) < 0.000001;
+    },
+    "Amount must be at least one paisa and have at most two decimal places."
   ),
   requestKey: z.string().uuid(),
   method: z.enum(["bkash", "nagad", "bank_transfer"]),
