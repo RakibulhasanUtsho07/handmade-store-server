@@ -18,22 +18,35 @@ const JWT_AUDIENCE = "handmade-store-client";
 
 export interface SessionTokenClaims {
   userId: string;
+  sessionVersion: number;
 }
 
 export const createSessionToken = (
-  userId: string
+  userId: string,
+  sessionVersion = 0
 ): string => {
   if (!userId) {
     throw new Error("User ID is required.");
   }
 
-  return jwt.sign({}, env.JWT_SECRET, {
-    algorithm: "HS256",
-    subject: userId,
-    issuer: JWT_ISSUER,
-    audience: JWT_AUDIENCE,
-    expiresIn: SESSION_TOKEN_TTL_SECONDS,
-  });
+  if (
+    !Number.isSafeInteger(sessionVersion) ||
+    sessionVersion < 0
+  ) {
+    throw new Error("Invalid session version.");
+  }
+
+  return jwt.sign(
+    { sv: sessionVersion },
+    env.JWT_SECRET,
+    {
+      algorithm: "HS256",
+      subject: userId,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+      expiresIn: SESSION_TOKEN_TTL_SECONDS,
+    }
+  );
 };
 
 export const verifySessionToken = (
@@ -61,7 +74,10 @@ export const verifySessionToken = (
   if (
     typeof payload === "string" ||
     typeof payload.sub !== "string" ||
-    !payload.sub
+    !payload.sub ||
+    typeof payload.sv !== "number" ||
+    !Number.isSafeInteger(payload.sv) ||
+    payload.sv < 0
   ) {
     throw new AppError(
       401,
@@ -71,10 +87,10 @@ export const verifySessionToken = (
 
   return {
     userId: payload.sub,
+    sessionVersion: payload.sv,
   };
 };
 
-// Must remain outside verifySessionToken().
 export const getSessionCookieOptions = (): CookieOptions => ({
   httpOnly: true,
   secure: env.NODE_ENV === "production",

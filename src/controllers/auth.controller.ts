@@ -27,7 +27,9 @@ export const registerController: RequestHandler = async (
   res.status(201).json({
     success: true,
     message: "Customer account created successfully.",
-    data: { user },
+    data: {
+      user,
+    },
   });
 };
 
@@ -37,9 +39,12 @@ export const loginController: RequestHandler = async (
 ) => {
   const input = req.body as LoginInput;
 
-  const user = await loginUser(input);
+  const { user, sessionVersion } = await loginUser(input);
 
-  const token = createSessionToken(user.id);
+  const token = createSessionToken(
+    user.id,
+    sessionVersion
+  );
 
   res.setHeader("Cache-Control", "no-store");
 
@@ -52,6 +57,8 @@ export const loginController: RequestHandler = async (
   res.status(200).json({
     success: true,
     message: "Login successful.",
-    data: { user },
+    data: {
+      user,
+    },
   });
 };

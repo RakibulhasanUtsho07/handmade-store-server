@@ -18,6 +18,11 @@ export interface PublicUser {
   role: UserRole;
 }
 
+export interface LoginResult {
+  user: PublicUser;
+  sessionVersion: number;
+}
+
 const isDuplicateKeyError = (
   error: unknown
 ): boolean => {
@@ -57,7 +62,10 @@ export const registerCustomer = async (
     );
   }
 
-  const passwordHash = await hash(input.password, 12);
+  const passwordHash = await hash(
+    input.password,
+    12
+  );
 
   try {
     const user = await User.create({
@@ -83,16 +91,15 @@ export const registerCustomer = async (
 
 export const loginUser = async (
   input: LoginInput
-): Promise<PublicUser> => {
+): Promise<LoginResult> => {
   const email = input.email.toLowerCase().trim();
 
-  // Password hash is excluded by default in the User model.
+  // Explicitly select protected authentication fields.
   const user = await User.findOne({ email }).select(
-    "+passwordHash"
+    "+passwordHash +sessionVersion"
   );
 
-  // Use identical credential failure responses for unknown
-  // users, incorrect passwords and passwordless accounts.
+  // Prevent account enumeration.
   if (!user || !user.passwordHash) {
     throw new AppError(
       401,
@@ -119,5 +126,8 @@ export const loginUser = async (
     );
   }
 
-  return toPublicUser(user);
+  return {
+    user: toPublicUser(user),
+    sessionVersion: user.sessionVersion ?? 0,
+  };
 };

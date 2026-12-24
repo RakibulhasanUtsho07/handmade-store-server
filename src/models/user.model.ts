@@ -15,6 +15,7 @@ export interface UserRecord {
   googleId?: string;
   role: UserRole;
   isBlocked: boolean;
+  sessionVersion?: number;
 }
 
 const userSchema = new Schema<UserRecord>(
@@ -60,6 +61,13 @@ const userSchema = new Schema<UserRecord>(
       type: Boolean,
       default: false,
       required: true,
+    },
+
+    sessionVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
     },
   },
   {
