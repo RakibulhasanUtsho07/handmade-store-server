@@ -232,10 +232,9 @@ test(
         409
       );
 
-      assert.equal(
-        (await Shipment.findById(shipment.id)).status,
-        "processing"
-      );
+      const unchangedShipment = await Shipment.findById(shipment.id).lean();
+      assert.ok(unchangedShipment);
+      assert.equal(unchangedShipment.status, "processing");
 
       // Valid carrier progress; delivery completion updates the Order atomically.
       await shipmentService.updateShipmentStatus(
