@@ -24,17 +24,18 @@ export interface AdminPayoutControllers {
 export const createAdminPayoutControllers = (
   service: SellerFinanceService
 ): AdminPayoutControllers => ({
-  listPayouts: async (_req, res) => {
+  listPayouts: async (req, res) => {
+    const adminId = getAdminId(req);
     const query = res.locals.validatedQuery as AdminPayoutsQuery;
-    const result = await service.listAdminPayouts(query);
+    const result = await service.listAdminPayouts(adminId, query);
     res.setHeader("Cache-Control", "no-store");
     res.status(200).json({ success: true, data: result });
   },
 
   getPayout: async (req, res) => {
-    getAdminId(req);
+    const adminId = getAdminId(req);
     const { payoutId } = res.locals.validatedParams as AdminPayoutIdParams;
-    const payout = await service.getAdminPayout(payoutId);
+    const payout = await service.getAdminPayout(adminId, payoutId);
     res.setHeader("Cache-Control", "no-store");
     res.status(200).json({ success: true, data: { payout } });
   },
