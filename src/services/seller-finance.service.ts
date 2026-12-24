@@ -467,7 +467,8 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
       payout.method === input.method &&
       payout.accountName === input.accountName &&
       decryptPayoutAccount(payout.accountNumber) === normalizedAccountNumber &&
-      (payout.bankName ?? undefined) === input.bankName;
+      (payout.bankName ?? undefined) === input.bankName &&
+      (payout.note ?? undefined) === input.note;
 
     if (existing) {
       if (!sameRequest(existing)) {
@@ -732,7 +733,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
       .select("+accountNumber")
       .lean();
     if (!refreshed) throw new AppError(404, "Payout request not found.");
-    return mapPayout(refreshed, true);
+    return mapPayout(refreshed);
   },
 
   async reconcileCompletedEarnings(adminId, input) {
