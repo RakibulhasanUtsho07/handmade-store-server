@@ -215,6 +215,11 @@ test(
       );
       assert.equal(paid.status, "paid");
       assert.equal(paid.payoutReference, "BANK-SETTLEMENT-0001");
+      const storedPayout = await SellerPayout.findById(firstRequest.payout.id)
+        .select("+accountNumber")
+        .lean();
+      assert.ok(storedPayout?.accountNumber.startsWith("v1."));
+      assert.notEqual(storedPayout?.accountNumber, "01700000000");
       assert.equal(paid.accountNumber, "01700000000");
 
       summary = await finance.getEarnings(seller._id.toString());
@@ -342,9 +347,13 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(ledger.pagination.total, 8);
+      assert.equal(ledger.pagination.total, 9);
       assert.equal(
         ledger.entries.filter((entry) => entry.type === "refund_debit").length,
+        1
+      );
+      assert.equal(
+        ledger.entries.filter((entry) => entry.type === "payout_paid").length,
         1
       );
 
