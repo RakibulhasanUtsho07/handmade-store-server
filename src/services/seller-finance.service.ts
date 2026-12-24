@@ -617,7 +617,11 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     } finally {
       await session.endSession();
     }
-    return this.getAdminPayout(payoutId);
+    const refreshed = await SellerPayout.findById(payoutObjectId)
+      .select("+accountNumber")
+      .lean();
+    if (!refreshed) throw new AppError(404, "Payout request not found.");
+    return mapPayout(refreshed, true);
   },
 
   async reconcileCompletedEarnings(adminId, input) {
@@ -641,18 +645,21 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
     for (const order of orders) {
       await ensureSellerWallet(order.sellerId);
       const session = await mongoose.startSession();
+      let didCredit = false;
       try {
         await session.withTransaction(async () => {
-          const didCredit = await creditCompletedOrderEarning(
+          // Reset on every callback attempt because the driver may retry
+          // a transaction after a transient write conflict.
+          didCredit = await creditCompletedOrderEarning(
             order._id,
             order.sellerId,
             order.total,
             order.payment.status,
             session
           );
-          if (didCredit) credited += 1;
-          else alreadyRecorded += 1;
         });
+        if (didCredit) credited += 1;
+        else alreadyRecorded += 1;
       } finally {
         await session.endSession();
       }
