@@ -369,6 +369,12 @@ test(
       const adminDetail = await finance.getAdminPayout(admin._id.toString(), firstRequest.payout.id);
       assert.equal(adminDetail.accountNumber, "01700000000");
 
+      const auditEvents = await SellerPayout.findById(firstRequest.payout.id).lean();
+      assert.deepEqual(
+        auditEvents?.history.map((event) => event.action),
+        ["requested", "approved", "paid"]
+      );
+
       // Non-seller accounts cannot inspect seller balances.
       await assert.rejects(
         () => finance.getEarnings(customer._id.toString()),
