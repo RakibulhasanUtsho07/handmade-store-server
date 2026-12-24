@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import {
+  invalidateUserSessions,
   loginUser,
   registerCustomer,
 } from "../services/auth.service.js";
@@ -12,6 +13,7 @@ import type {
 
 import {
   createSessionToken,
+  getClearSessionCookieOptions,
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
 } from "../utils/authToken.js";
@@ -62,6 +64,7 @@ export const loginController: RequestHandler = async (
     },
   });
 };
+
 export const meController: RequestHandler = (
   req,
   res
@@ -84,3 +87,35 @@ export const meController: RequestHandler = (
     },
   });
 };
+// The version increment revokes every active session for this account.
+// The current browser cookie is then explicitly expired.
+export const createLogoutController = (
+  invalidateSessions: typeof invalidateUserSessions = invalidateUserSessions
+): RequestHandler => {
+  return async (req, res) => {
+    const user = req.authUser;
+
+    if (!user) {
+      throw new AppError(
+        401,
+        "Authentication required."
+      );
+    }
+
+    await invalidateSessions(user.id);
+
+    res.clearCookie(
+      SESSION_COOKIE_NAME,
+      getClearSessionCookieOptions()
+    );
+
+    res.setHeader("Cache-Control", "no-store");
+
+    res.status(200).json({
+      success: true,
+      message: "Logged out successfully. All active sessions have been revoked.",
+    });
+  };
+};
+
+export const logoutController = createLogoutController();

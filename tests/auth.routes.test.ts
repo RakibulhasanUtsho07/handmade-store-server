@@ -72,3 +72,17 @@ test("GET /api/auth/me rejects malformed session cookies", async () => {
 
   assert.equal(response.status, 401);
 });
+test("POST /api/auth/logout rejects unauthenticated requests", async () => {
+  const response = await request(app)
+    .post("/api/auth/logout");
+
+  assert.equal(response.status, 401);
+});
+
+test("POST /api/auth/logout rejects malformed session cookies", async () => {
+  const response = await request(app)
+    .post("/api/auth/logout")
+    .set("Cookie", "handmade_store_session=invalid-token");
+
+  assert.equal(response.status, 401);
+});

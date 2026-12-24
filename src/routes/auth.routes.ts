@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 
 import {
   loginController,
+  logoutController,
   meController,
   registerController,
 } from "../controllers/auth.controller.js";
@@ -42,6 +43,12 @@ router.get(
   "/me",
   verifyToken,
   meController
+);
+
+router.post(
+  "/logout",
+  verifyToken,
+  logoutController
 );
 
 router.post(

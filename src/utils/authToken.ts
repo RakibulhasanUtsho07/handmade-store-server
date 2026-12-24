@@ -98,3 +98,11 @@ export const getSessionCookieOptions = (): CookieOptions => ({
   path: "/",
   maxAge: SESSION_TOKEN_TTL_SECONDS * 1000,
 });
+// Use the same cookie scope and security attributes when expiring the cookie.
+// Do not include maxAge here: a positive Max-Age could prevent cookie deletion.
+export const getClearSessionCookieOptions = (): CookieOptions => ({
+  httpOnly: true,
+  secure: env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+});

@@ -23,6 +23,49 @@ export interface LoginResult {
   sessionVersion: number;
 }
 
+interface SessionVersionUpdateResult {
+  matchedCount: number;
+}
+
+type SessionVersionIncrementer = (
+  userId: string
+) => Promise<SessionVersionUpdateResult>;
+
+const incrementSessionVersion: SessionVersionIncrementer = async (
+  userId
+) => {
+  const result = await User.updateOne(
+    { _id: userId },
+    { $inc: { sessionVersion: 1 } }
+  );
+
+  return {
+    matchedCount: result.matchedCount,
+  };
+};
+
+export const createInvalidateUserSessions = (
+  incrementVersion: SessionVersionIncrementer = incrementSessionVersion
+) => {
+  return async (userId: string): Promise<void> => {
+    if (!userId) {
+      throw new Error("User ID is required.");
+    }
+
+    const result = await incrementVersion(userId);
+
+    if (result.matchedCount !== 1) {
+      throw new AppError(
+        401,
+        "User account is no longer available."
+      );
+    }
+  };
+};
+
+export const invalidateUserSessions =
+  createInvalidateUserSessions();
+
 const isDuplicateKeyError = (
   error: unknown
 ): boolean => {

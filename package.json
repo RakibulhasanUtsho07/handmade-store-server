@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts",
+    "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts",
     "start": "node dist/src/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json"
