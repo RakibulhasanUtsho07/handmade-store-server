@@ -160,7 +160,7 @@ const productRepository: ProductRepository = {
   async findProductById(productId) {
     const product = await Product.findById(productId)
       .select(
-        "sellerId name description category price stock imageUrl"
+        "sellerId name description category price stock imageUrl ratingAverage ratingCount"
       )
       .lean();
 
@@ -194,7 +194,7 @@ const productRepository: ProductRepository = {
         runValidators: true,
       }
     ).select(
-      "sellerId name description category price stock imageUrl"
+      "sellerId name description category price stock imageUrl ratingAverage ratingCount"
     );
 
     return product ? toPublicProduct(product) : null;
