@@ -40,6 +40,15 @@ export const createProductRouter = (
     controllers.listProducts
   );
 
+  // Authenticated sellers can list only products owned by their account.
+  router.get(
+    "/mine",
+    authenticate,
+    verifyRole("seller"),
+    validateQuery(productsQuerySchema),
+    controllers.listMyProducts ?? controllers.listProducts
+  );
+
   // Public product details.
   router.get(
     "/:productId",

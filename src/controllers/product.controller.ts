@@ -19,6 +19,7 @@ import type {
 
 export interface ProductControllers {
   listProducts: RequestHandler;
+  listMyProducts?: RequestHandler;
   getProduct: RequestHandler;
   createProduct: RequestHandler;
   updateProduct: RequestHandler;
@@ -56,6 +57,17 @@ export const createProductControllers = (
       success: true,
       data: result,
     });
+  },
+
+  listMyProducts: async (req, res) => {
+    const sellerId = getSellerId(req);
+    const query = res.locals.validatedQuery as ProductsQuery;
+    if (!service.listMyProducts) {
+      throw new AppError(501, "Seller product listing is not available.");
+    }
+    const result = await service.listMyProducts(sellerId, query);
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ success: true, data: result });
   },
 
   getProduct: async (_req, res) => {

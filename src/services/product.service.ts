@@ -42,6 +42,11 @@ export interface ProductRepository {
     total: number;
   }>;
 
+  listOwnedProducts?(sellerId: string, query: ProductsQuery): Promise<{
+    products: PublicProduct[];
+    total: number;
+  }>;
+
   findProductById(
     productId: string
   ): Promise<PublicProduct | null>;
@@ -157,6 +162,43 @@ const productRepository: ProductRepository = {
       products: documents.map(toPublicProduct),
       total,
     };
+  },
+
+  async listOwnedProducts(sellerId, query) {
+    const filter = {
+      sellerId: new Types.ObjectId(sellerId),
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.minPrice !== undefined || query.maxPrice !== undefined
+        ? {
+            price: {
+              ...(query.minPrice !== undefined ? { $gte: query.minPrice } : {}),
+              ...(query.maxPrice !== undefined ? { $lte: query.maxPrice } : {}),
+            },
+          }
+        : {}),
+      ...(query.search
+        ? { name: new RegExp(escapeRegExp(query.search), "i") }
+        : {}),
+    };
+
+    const sort: Record<string, 1 | -1> =
+      query.sort === "price_asc"
+        ? { price: 1, _id: 1 }
+        : query.sort === "price_desc"
+          ? { price: -1, _id: 1 }
+          : { createdAt: -1, _id: 1 };
+
+    const [documents, total] = await Promise.all([
+      Product.find(filter)
+        .select("sellerId name description category price stock imageUrl ratingAverage ratingCount")
+        .sort(sort)
+        .skip((query.page - 1) * query.limit)
+        .limit(query.limit)
+        .lean(),
+      Product.countDocuments(filter),
+    ]);
+
+    return { products: documents.map(toPublicProduct), total };
   },
 
   async findProductById(productId) {
@@ -285,6 +327,11 @@ export interface ProductService {
     query: ProductsQuery
   ): Promise<ProductsResult>;
 
+  listMyProducts?(
+    sellerId: string,
+    query: ProductsQuery
+  ): Promise<ProductsResult>;
+
   getProduct(
     productId: string
   ): Promise<PublicProduct>;
@@ -330,6 +377,26 @@ export const createProductService = (
         totalPages: Math.ceil(
           total / query.limit
         ),
+      },
+    };
+  },
+
+  async listMyProducts(sellerId, query) {
+    if (!Types.ObjectId.isValid(sellerId)) {
+      throw new AppError(401, "Authentication required.");
+    }
+    await expireOrders();
+    if (!repository.listOwnedProducts) {
+      throw new AppError(501, "Seller product listing is not available.");
+    }
+    const { products, total } = await repository.listOwnedProducts(sellerId, query);
+    return {
+      products,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
       },
     };
   },
