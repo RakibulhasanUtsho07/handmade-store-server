@@ -5,16 +5,17 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts tests/admin.validators.test.ts tests/admin.service.test.ts tests/admin.routes.test.ts tests/product.validators.test.ts tests/product.service.test.ts tests/product.routes.test.ts tests/order.validators.test.ts tests/order.routes.test.ts tests/sslcommerz.client.test.ts tests/admin-payment.validators.test.ts tests/admin-payment.routes.test.ts tests/review.validators.test.ts tests/review.routes.test.ts tests/google-auth.service.test.ts tests/google-auth.routes.test.ts tests/dashboard.validators.test.ts tests/dashboard.routes.test.ts",
+    "test": "tsx --test tests/health.test.ts tests/auth.validators.test.ts tests/auth.routes.test.ts tests/auth.token.test.ts tests/auth.middleware.test.ts tests/auth.service.test.ts tests/auth.logout.test.ts tests/auth.authorization.test.ts tests/admin.validators.test.ts tests/admin.service.test.ts tests/admin.routes.test.ts tests/product.validators.test.ts tests/product.service.test.ts tests/product.routes.test.ts tests/order.validators.test.ts tests/order.routes.test.ts tests/sslcommerz.client.test.ts tests/admin-payment.validators.test.ts tests/admin-payment.routes.test.ts tests/review.validators.test.ts tests/review.routes.test.ts tests/google-auth.service.test.ts tests/google-auth.routes.test.ts tests/dashboard.validators.test.ts tests/dashboard.routes.test.ts tests/cart.validators.test.ts tests/cart.routes.test.ts",
     "test:order:integration": "tsx --test tests/order.integration.test.ts",
     "test:payment:integration": "tsx --test tests/payment.integration.test.ts",
-    "test:integration": "npm run test:order:integration && npm run test:payment:integration && npm run test:admin-payment:integration && npm run test:reviews:integration && npm run test:dashboard:integration",
+    "test:integration": "npm run test:order:integration && npm run test:payment:integration && npm run test:admin-payment:integration && npm run test:reviews:integration && npm run test:dashboard:integration && npm run test:cart:integration",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "seed:admin": "tsx src/scripts/seed-admin.ts",
     "test:admin-payment:integration": "tsx --test tests/admin-payment.integration.test.ts",
     "test:reviews:integration": "tsx --test tests/reviews.integration.test.ts",
-    "test:dashboard:integration": "tsx --test tests/dashboard.integration.test.ts"
+    "test:dashboard:integration": "tsx --test tests/dashboard.integration.test.ts",
+    "test:cart:integration": "tsx --test tests/cart.integration.test.ts"
   },
   "keywords": [
     "handmade-store",

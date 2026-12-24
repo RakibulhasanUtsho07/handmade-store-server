@@ -3,6 +3,7 @@ import mongoose, { Types } from "mongoose";
 
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
+import Cart from "../models/cart.model.js";
 
 import { AppError } from "../utils/appError.js";
 
@@ -20,6 +21,10 @@ import type {
 } from "../models/order.model.js";
 
 export const ORDER_PAYMENT_WINDOW_MS = 30 * 60 * 1000;
+
+export interface CreateOrderOptions {
+  cartRevision?: number;
+}
 
 const EXPIRY_BATCH_SIZE = 50;
 
@@ -353,13 +358,21 @@ export const expirePendingOrders = async (
  */
 export const createOrder = async (
   customerId: string,
-  input: CreateOrderInput
+  input: CreateOrderInput,
+  options: CreateOrderOptions = {}
 ): Promise<OrderResponse> => {
   if (!Types.ObjectId.isValid(customerId)) {
     throw new AppError(
       401,
       "Authentication required."
     );
+  }
+
+  if (
+    options.cartRevision !== undefined &&
+    (!Number.isSafeInteger(options.cartRevision) || options.cartRevision < 0)
+  ) {
+    throw new AppError(400, "Invalid cart revision.");
   }
 
   if (input.items.length === 0) {
@@ -386,6 +399,9 @@ export const createOrder = async (
   await expirePendingOrders();
 
   await Order.init();
+  if (options.cartRevision !== undefined) {
+    await Cart.init();
+  }
 
   const session = await mongoose.startSession();
 
@@ -601,6 +617,23 @@ export const createOrder = async (
         throw new Error(
           "Order creation returned no document."
         );
+      }
+
+      if (options.cartRevision !== undefined) {
+        const cartDeletion = await Cart.deleteOne(
+          {
+            customerId: new Types.ObjectId(customerId),
+            revision: options.cartRevision,
+          },
+          { session }
+        );
+
+        if (cartDeletion.deletedCount !== 1) {
+          throw new AppError(
+            409,
+            "Your cart changed during checkout. No order was placed; refresh your cart and try again."
+          );
+        }
       }
 
       result = toOrderResponse(createdOrder);
