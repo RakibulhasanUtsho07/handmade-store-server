@@ -1,6 +1,7 @@
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 
 import Product from "../models/product.model.js";
+import Review from "../models/review.model.js";
 import { AppError } from "../utils/appError.js";
 import { expirePendingOrders } from "./order.service.js";
 
@@ -19,6 +20,8 @@ export interface PublicProduct {
   price: number;
   stock: number;
   imageUrl: string;
+  ratingAverage?: number;
+  ratingCount?: number;
 }
 
 export interface ProductsResult {
@@ -69,6 +72,8 @@ const toPublicProduct = (product: {
   price: number;
   stock: number;
   imageUrl: string;
+  ratingAverage?: number;
+  ratingCount?: number;
 }): PublicProduct => ({
   id: product._id.toString(),
   sellerId: product.sellerId.toString(),
@@ -78,6 +83,8 @@ const toPublicProduct = (product: {
   price: product.price,
   stock: product.stock,
   imageUrl: product.imageUrl,
+  ratingAverage: product.ratingAverage ?? 0,
+  ratingCount: product.ratingCount ?? 0,
 });
 
 const escapeRegExp = (value: string): string =>
@@ -134,7 +141,7 @@ const productRepository: ProductRepository = {
     const [documents, total] = await Promise.all([
       Product.find(filter)
         .select(
-          "sellerId name description category price stock imageUrl"
+          "sellerId name description category price stock imageUrl ratingAverage ratingCount"
         )
         .sort(sort)
         .skip((query.page - 1) * query.limit)
@@ -194,12 +201,52 @@ const productRepository: ProductRepository = {
   },
 
   async deleteOwnedProduct(productId, sellerId) {
-    const deleted = await Product.findOneAndDelete({
-      _id: productId,
-      sellerId,
-    });
+    const session = await mongoose.startSession();
+    let deleted = false;
 
-    return deleted !== null;
+    try {
+      await session.withTransaction(async () => {
+        const product = await Product.findOne({
+          _id: productId,
+          sellerId,
+        })
+          .select("_id")
+          .session(session);
+
+        if (!product) {
+          return;
+        }
+
+        const existingReview = await Review.findOne({
+          productId: product._id,
+        })
+          .select("_id")
+          .session(session);
+
+        if (existingReview) {
+          throw new AppError(
+            409,
+            "A product with customer reviews cannot be deleted."
+          );
+        }
+
+        const result = await Product.deleteOne(
+          {
+            _id: product._id,
+            sellerId,
+          },
+          {
+            session,
+          }
+        );
+
+        deleted = result.deletedCount === 1;
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return deleted;
   },
 };
 
