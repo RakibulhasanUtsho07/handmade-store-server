@@ -281,12 +281,12 @@ export const createSellerStorefrontService = (): SellerStorefrontService => ({
     // because an unpaid order has already passed its reservation window.
     await expirePendingOrders();
 
-    const sort =
+    const sort: Record<string, 1 | -1> =
       query.sort === "price_asc"
-        ? { price: 1 as const, _id: 1 as const }
+        ? { price: 1, _id: 1 }
         : query.sort === "price_desc"
-          ? { price: -1 as const, _id: 1 as const }
-          : { createdAt: -1 as const, _id: 1 as const };
+          ? { price: -1, _id: 1 }
+          : { createdAt: -1, _id: 1 };
 
     const filter = { sellerId: profile.sellerId };
     const [products, total] = await Promise.all([
