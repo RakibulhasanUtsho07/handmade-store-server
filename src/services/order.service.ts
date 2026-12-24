@@ -1047,7 +1047,8 @@ export const updateOrderStatus = async (
           updatedOrder.sellerId,
           updatedOrder.total,
           updatedOrder.payment.status,
-          session
+          session,
+          updatedOrder.sellerId
         );
       }
 
