@@ -12,6 +12,7 @@ import healthRoutes from "./routes/health.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 
 import { env } from "./config/env.js";
+import { connectDB } from "./config/db.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
@@ -27,6 +28,7 @@ import { errorHandler } from "./middleware/error.middleware.js";
 const app = express();
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
 app.use(helmet());
 
@@ -51,6 +53,20 @@ app.use(
 if (env.NODE_ENV !== "test") {
   app.use(morgan("dev"));
 }
+
+app.use(async (_req, _res, next) => {
+  if (env.NODE_ENV !== "production") {
+    next();
+    return;
+  }
+
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
