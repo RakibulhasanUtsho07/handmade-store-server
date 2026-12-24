@@ -44,3 +44,13 @@ export type RegisterInput = z.infer<
 export type LoginInput = z.infer<
   typeof loginSchema
 >;
+
+export const googleLoginSchema = z
+  .object({
+    idToken: z.string().trim().min(20).max(8192),
+  })
+  .strict();
+
+export type GoogleLoginInput = z.infer<
+  typeof googleLoginSchema
+>;
