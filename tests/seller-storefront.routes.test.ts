@@ -62,7 +62,7 @@ const createTestApp = (role: UserRole | null) => {
     },
     updateMyStorefront: async (_sellerId, input) => {
       calls.push("updateMine");
-      return { ...profile, ...input, links: { ...profile.links, ...(input.links ?? {}) } };
+      return { ...profile, storeName: input.storeName ?? profile.storeName };
     },
     getPublicStorefront: async (slug) => {
       calls.push("public");
@@ -105,7 +105,7 @@ test("Public users can read a seller storefront and paginated product catalog", 
   assert.equal(response.body.data.storefront.storeName, "Artisan Corner");
   assert.equal(response.body.data.products[0].name, "Jute Basket");
   assert.equal(response.body.data.seller.email, undefined);
-  assert.equal(response.headers["cache-control"].includes("public"), true);
+  assert.equal(String(response.headers["cache-control"]).includes("public"), true);
   assert.equal(getReceivedSlug(), "artisan-corner");
   assert.deepEqual(calls, ["public"]);
 });
