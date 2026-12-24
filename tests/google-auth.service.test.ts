@@ -100,7 +100,7 @@ test("parses a verified Google identity and normalizes its email", () => {
     email: "  Verified@Example.com ",
     email_verified: true,
     name: "Verified Person",
-  } as TokenPayload);
+  } as unknown as TokenPayload);
 
   assert.deepEqual(parsed, {
     subject: "google-subject",
@@ -316,4 +316,27 @@ test("normalizes Google token verification failures to unauthorized", async () =
     (error: unknown) =>
       error instanceof AppError && error.statusCode === 401
   );
+});
+
+
+test("does not link a Google identity to a blocked email account", async () => {
+  const blocked = makeUser({ isBlocked: true });
+  const { repository } = createRepository([blocked]);
+  let linkCalled = false;
+
+  const guardedRepository: GoogleAuthRepository = {
+    ...repository,
+    linkGoogleId: async () => {
+      linkCalled = true;
+      return null;
+    },
+  };
+
+  await assert.rejects(
+    () => createService(guardedRepository)("valid-google-id-token"),
+    (error: unknown) =>
+      error instanceof AppError && error.statusCode === 403
+  );
+
+  assert.equal(linkCalled, false);
 });
