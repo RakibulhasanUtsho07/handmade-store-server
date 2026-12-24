@@ -3,6 +3,8 @@ import mongoose, { Types } from "mongoose";
 
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
+import InventoryMovement from "../models/inventory-movement.model.js";
+import { recordInventoryMovement } from "./inventory-ledger.service.js";
 import User from "../models/user.model.js";
 
 import type {
@@ -760,6 +762,8 @@ export const createPaymentService = (
       // ATOMIC PAYMENT STATE TRANSITION
       // --------------------------------------------
 
+      await InventoryMovement.init();
+
       const session = await mongoose.startSession();
 
       let result: PaymentCallbackResult | null = null;
@@ -1003,27 +1007,47 @@ export const createPaymentService = (
 
           if (restoreStock) {
             for (const item of updatedOrder.items) {
-              const stockUpdate =
-                await Product.updateOne(
-                  {
-                    _id: item.productId,
+              const restoredProduct = await Product.findOneAndUpdate(
+                {
+                  _id: item.productId,
+                  sellerId: updatedOrder.sellerId,
+                },
+                {
+                  $inc: {
+                    stock: item.quantity,
                   },
-                  {
-                    $inc: {
-                      stock: item.quantity,
-                    },
-                  },
-                  {
-                    session,
-                  }
-                );
+                },
+                {
+                  returnDocument: "after",
+                  session,
+                }
+              );
 
-              if (stockUpdate.matchedCount !== 1) {
+              if (!restoredProduct) {
                 throw new AppError(
                   409,
                   "A product could not be found while restoring stock."
                 );
               }
+
+              const stockAfter = restoredProduct.stock;
+              const stockBefore = stockAfter - item.quantity;
+
+              await recordInventoryMovement(
+                {
+                  productId: item.productId,
+                  productName: item.name,
+                  sellerId: updatedOrder.sellerId,
+                  action: "order_expired",
+                  quantityChange: item.quantity,
+                  stockBefore,
+                  stockAfter,
+                  orderId: updatedOrder._id,
+                  reason: note,
+                  eventKey: "order:" + updatedOrder._id + ":expired:" + item.productId,
+                },
+                session
+              );
             }
           }
 
