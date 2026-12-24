@@ -1,7 +1,4 @@
-import mongoose, {
-  Types,
-  type HydratedDocument,
-} from "mongoose";
+import mongoose, { Types } from "mongoose";
 
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
@@ -19,19 +16,6 @@ import type {
 // --------------------------------------------------
 // TYPES
 // --------------------------------------------------
-
-type ReviewDocument = HydratedDocument<ReviewRecordWithDates>;
-
-interface ReviewRecordWithDates {
-  _id: Types.ObjectId;
-  productId: Types.ObjectId;
-  customerId: Types.ObjectId;
-  orderId: Types.ObjectId;
-  rating: number;
-  comment: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
 
 export interface PublicReview {
   id: string;
@@ -148,8 +132,8 @@ const toPublicReview = (
     customerId: Types.ObjectId;
     rating: number;
     comment: string;
-    createdAt: Date;
-    updatedAt: Date;
+    createdAt?: Date;
+    updatedAt?: Date;
   },
   customerName: string
 ): PublicReview => ({
@@ -162,8 +146,8 @@ const toPublicReview = (
     name: customerName,
   },
   verifiedPurchase: true,
-  createdAt: review.createdAt,
-  updatedAt: review.updatedAt,
+  createdAt: review.createdAt ?? new Date(),
+  updatedAt: review.updatedAt ?? review.createdAt ?? new Date(),
 });
 
 const getCustomerNames = async (
