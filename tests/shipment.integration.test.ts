@@ -7,8 +7,12 @@ import mongoose, { Types } from "mongoose";
 
 import Order from "../src/models/order.model.js";
 import Shipment from "../src/models/shipment.model.js";
+import SellerFinancialLedger from "../src/models/seller-financial-ledger.model.js";
+import SellerPayout from "../src/models/seller-payout.model.js";
+import SellerWallet from "../src/models/seller-wallet.model.js";
 import User from "../src/models/user.model.js";
 import { shipmentService } from "../src/services/shipment.service.js";
+import { createSellerFinanceService } from "../src/services/seller-finance.service.js";
 import { AppError } from "../src/utils/appError.js";
 
 const TEST_DATABASE_NAME =
@@ -306,6 +310,20 @@ test(
         "completed"
       );
 
+      // Shipment delivery is also a completion path and must credit the
+      // seller exactly once in the same transaction.
+      const sellerEarnings = await createSellerFinanceService().getEarnings(
+        seller._id.toString()
+      );
+      assert.equal(sellerEarnings.availableBalance, 100);
+      assert.equal(sellerEarnings.lifetimeEarnings, 100);
+      const sellerLedger = await createSellerFinanceService().listLedger(
+        seller._id.toString(),
+        { page: 1, limit: 20 }
+      );
+      assert.equal(sellerLedger.pagination.total, 1);
+      assert.equal(sellerLedger.entries[0]?.type, "order_earning");
+
       // Delivered is terminal; a repeated or reversed transition is rejected.
       await assertAppError(
         () =>
@@ -361,6 +379,11 @@ test(
     } finally {
       if (connected) {
         try {
+          await Promise.all([
+            SellerFinancialLedger.deleteMany({ sellerId: { $in: userIds } }),
+            SellerPayout.deleteMany({ sellerId: { $in: userIds } }),
+            SellerWallet.deleteMany({ sellerId: { $in: userIds } }),
+          ]);
           if (orderIds.length > 0) {
             await Shipment.deleteMany({ orderId: { $in: orderIds } });
             await Order.deleteMany({ _id: { $in: orderIds } });
