@@ -6,6 +6,8 @@ export interface ReviewRecord {
   orderId: Types.ObjectId;
   rating: number;
   comment: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const reviewSchema = new Schema<ReviewRecord>(
