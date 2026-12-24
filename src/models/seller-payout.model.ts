@@ -200,7 +200,7 @@ sellerPayoutSchema.index(
 sellerPayoutSchema.index({ sellerId: 1, createdAt: -1, _id: -1 });
 sellerPayoutSchema.index({ status: 1, createdAt: -1, _id: -1 });
 sellerPayoutSchema.index(
-  { method: 1, payoutReference: 1 },
+  { payoutReference: 1 },
   {
     unique: true,
     partialFilterExpression: { payoutReference: { $type: "string" } },
