@@ -61,7 +61,7 @@ export const createSellerStorefrontControllers = (
     const query = res.locals.validatedQuery as StorefrontProductsQuery;
     const result = await service.getPublicStorefront(slug, query);
 
-    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     res.status(200).json({
       success: true,
       data: result,
