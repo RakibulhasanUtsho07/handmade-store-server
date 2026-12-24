@@ -12,6 +12,8 @@ export const getDatabaseStatus = (): string => {
   return databaseStates[mongoose.connection.readyState] ?? "unknown";
 };
 
+let connectionPromise: Promise<boolean> | null = null;
+
 export const connectDB = async (): Promise<boolean> => {
   if (!env.MONGODB_URI) {
     if (env.NODE_ENV === "production") {
@@ -22,11 +24,20 @@ export const connectDB = async (): Promise<boolean> => {
     return false;
   }
 
-  await mongoose.connect(env.MONGODB_URI, {
-    serverSelectionTimeoutMS: 10000,
-  });
+  if (mongoose.connection.readyState === 1) return true;
+  if (connectionPromise) return connectionPromise;
 
-  console.log("MongoDB connected successfully.");
+  connectionPromise = mongoose
+    .connect(env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+    })
+    .then(() => {
+      console.log("MongoDB connected successfully.");
+      return true;
+    })
+    .finally(() => {
+      connectionPromise = null;
+    });
 
-  return true;
+  return connectionPromise;
 };
