@@ -236,6 +236,7 @@ const refreshProductRating = async (
     ],
     {
       session,
+      updatePipeline: true,
     }
   );
 
