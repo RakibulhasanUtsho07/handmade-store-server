@@ -59,6 +59,7 @@ const service: SellerFinanceService = {
       id: "507f1f77bcf86cd799439014",
       orderId: "507f1f77bcf86cd799439015",
       payoutId: null,
+      actorId: SELLER_ID,
       type: "order_earning",
       amount: 625.5,
       currency: "BDT",
