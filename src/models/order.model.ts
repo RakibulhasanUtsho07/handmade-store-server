@@ -210,6 +210,9 @@ export interface OrderRecord {
   expiresAt: Date;
 
   payment: OrderPaymentRecord;
+
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 // --------------------------------------------------
