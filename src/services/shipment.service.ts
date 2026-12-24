@@ -359,7 +359,8 @@ export const createShipmentService = (): ShipmentService => ({
             order.sellerId,
             order.total,
             order.payment.status,
-            session
+            session,
+            sellerObjectId
           );
         } else if (
           nextStatus === "delivered" &&
