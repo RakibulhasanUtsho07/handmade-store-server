@@ -670,6 +670,7 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
           const walletUpdate = await SellerWallet.updateOne(
             {
               sellerId: payout.sellerId,
+              availableBalancePaisa: { $gte: 0 },
               reservedBalancePaisa: { $gte: payout.amountPaisa },
             },
             {
@@ -681,7 +682,10 @@ export const createSellerFinanceService = (): SellerFinanceService => ({
             { session }
           );
           if (walletUpdate.matchedCount !== 1) {
-            throw new AppError(409, "Reserved seller balance is inconsistent; payout completion was not applied.");
+            throw new AppError(
+              409,
+              "Payout cannot be settled while the seller has an outstanding refund debit or inconsistent reserved funds."
+            );
           }
           await SellerFinancialLedger.create(
             [{
