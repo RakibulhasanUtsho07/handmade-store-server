@@ -27,6 +27,13 @@ const payout: SellerPayoutItem = {
   bankName: null,
   note: null,
   status: "requested",
+  history: [{
+    action: "requested",
+    actorId: SELLER_ID,
+    note: "Seller submitted a payout request.",
+    reference: null,
+    at: new Date("2026-12-24T10:00:00.000Z"),
+  }],
   reviewedBy: null,
   reviewedAt: null,
   reviewNote: null,
