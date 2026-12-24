@@ -3,7 +3,7 @@ import { z } from "zod";
 export const sellerLedgerQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
-  type: z.enum(["order_earning", "refund_debit", "payout_reserved", "payout_released"]).optional(),
+  type: z.enum(["order_earning", "refund_debit", "payout_reserved", "payout_released", "payout_paid"]).optional(),
 }).strict();
 export type SellerLedgerQuery = z.infer<typeof sellerLedgerQuerySchema>;
 
