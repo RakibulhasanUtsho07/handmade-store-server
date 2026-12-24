@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 
 import {
   loginController,
+  googleLoginController,
   logoutController,
   meController,
   registerController,
@@ -12,6 +13,7 @@ import { validateBody } from "../middleware/validateBody.middleware.js";
 
 import {
   loginSchema,
+  googleLoginSchema,
   registerSchema,
 } from "../validators/auth.validators.js";
 
@@ -63,6 +65,13 @@ router.post(
   loginLimiter,
   validateBody(loginSchema),
   loginController
+);
+
+router.post(
+  "/google",
+  loginLimiter,
+  validateBody(googleLoginSchema),
+  googleLoginController
 );
 
 export default router;
