@@ -16,23 +16,6 @@ const PERIOD_DAYS: Record<DashboardPeriod, number> = {
   "90d": 90,
 };
 
-const ORDER_STATUSES: readonly OrderStatus[] = [
-  "pending",
-  "paid",
-  "approved",
-  "completed",
-  "cancelled",
-];
-
-const PAYMENT_STATUSES: readonly PaymentStatus[] = [
-  "pending",
-  "paid",
-  "failed",
-  "refund_due",
-  "under_review",
-  "refunded",
-];
-
 export interface DashboardActor {
   id: string;
   role: UserRole;
