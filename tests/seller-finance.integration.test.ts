@@ -200,6 +200,42 @@ test(
       assert.equal(repeatedRequest.payout.id, firstRequest.payout.id);
       assert.equal(await SellerPayout.countDocuments({ sellerId: seller._id }), 1);
 
+      // Same idempotency key submitted concurrently must create one payout
+      // and reserve the balance only once.
+      const concurrentRequestKey = randomUUID();
+      const concurrentIdempotentInput = {
+        amount: 10,
+        requestKey: concurrentRequestKey,
+        method: "nagad" as const,
+        accountName: "Finance Seller",
+        accountNumber: "01800000000",
+      };
+      const sameKeyResults = await Promise.allSettled([
+        finance.createPayout(seller._id.toString(), concurrentIdempotentInput),
+        finance.createPayout(seller._id.toString(), concurrentIdempotentInput),
+      ]);
+      assert.equal(
+        sameKeyResults.filter((result) => result.status === "fulfilled").length,
+        2
+      );
+      const sameKeyPayouts = sameKeyResults.map((result) => {
+        assert.equal(result.status, "fulfilled");
+        return result.value.payout;
+      });
+      assert.equal(sameKeyPayouts[0]?.id, sameKeyPayouts[1]?.id);
+      assert.equal(
+        await SellerPayout.countDocuments({
+          sellerId: seller._id,
+          requestKey: concurrentRequestKey,
+        }),
+        1
+      );
+      await finance.updateAdminPayout(
+        admin._id.toString(),
+        sameKeyPayouts[0]!.id,
+        { action: "reject", note: "Release concurrent idempotency test payout." }
+      );
+
       await assert.rejects(
         () => finance.createPayout(seller._id.toString(), {
           ...firstPayoutInput,
@@ -431,7 +467,7 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(ledger.pagination.total, 11);
+      assert.equal(ledger.pagination.total, 13);
       assert.equal(
         ledger.entries.filter((entry) => entry.type === "refund_debit").length,
         1
@@ -445,7 +481,7 @@ test(
         page: 1,
         limit: 100,
       });
-      assert.equal(adminList.pagination.total, 4);
+      assert.equal(adminList.pagination.total, 5);
       const adminDetail = await finance.getAdminPayout(admin._id.toString(), firstRequest.payout.id);
       assert.equal(adminDetail.accountNumber, "01700000000");
 
