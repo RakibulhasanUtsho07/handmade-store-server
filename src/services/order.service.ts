@@ -108,6 +108,42 @@ const toPaisa = (price: number): number => {
   return paisa;
 };
 
+/**
+ * Normalizes BSON ObjectIds and legacy Extended JSON ObjectId values.
+ *
+ * A product imported from Extended JSON can contain sellerId as
+ * { "$oid": "<24-character hex id>" }. Passing that plain object directly
+ * to a Mongoose ObjectId query causes the "Can't use $oid" cast error.
+ */
+const toProductSellerObjectId = (value: unknown): Types.ObjectId => {
+  let candidate: unknown = value;
+
+  if (typeof value === "object" && value !== null) {
+    const objectValue = value as {
+      $oid?: unknown;
+      toHexString?: unknown;
+    };
+
+    if (typeof objectValue.toHexString === "function") {
+      candidate = objectValue.toHexString.call(value);
+    } else if (typeof objectValue.$oid === "string") {
+      candidate = objectValue.$oid;
+    }
+  }
+
+  if (
+    typeof candidate !== "string" ||
+    !Types.ObjectId.isValid(candidate)
+  ) {
+    throw new AppError(
+      409,
+      "A product has invalid seller information and cannot be checked out."
+    );
+  }
+
+  return new Types.ObjectId(candidate);
+};
+
 const toOrderResponse = (order: {
   _id: Types.ObjectId;
   customerId: Types.ObjectId;
@@ -469,13 +505,33 @@ export const createOrder = async (
         );
       }
 
-      const sellerId = firstProduct.sellerId.toString();
+      // Normalize seller IDs before using them in Mongoose queries or writes.
+      // This also identifies and repairs legacy Extended JSON values.
+      const sellerIdsByProductId = new Map<string, Types.ObjectId>();
+
+      for (const product of products) {
+        sellerIdsByProductId.set(
+          product._id.toString(),
+          toProductSellerObjectId(product.sellerId)
+        );
+      }
+
+      const sellerId = sellerIdsByProductId.get(
+        firstProduct._id.toString()
+      );
+
+      if (!sellerId) {
+        throw new AppError(409, "A product has invalid seller information.");
+      }
 
       // Every item in this order must belong to the same seller.
-      const hasMultipleSellers = products.some(
-        (product) =>
-          product.sellerId.toString() !== sellerId
-      );
+      const hasMultipleSellers = products.some((product) => {
+        const productSellerId = sellerIdsByProductId.get(
+          product._id.toString()
+        );
+
+        return !productSellerId || !productSellerId.equals(sellerId);
+      });
 
       if (hasMultipleSellers) {
         throw new AppError(
@@ -504,6 +560,14 @@ export const createOrder = async (
             404,
             "A product in your cart was not found."
           );
+        }
+
+        const productSellerId = sellerIdsByProductId.get(
+          product._id.toString()
+        );
+
+        if (!productSellerId) {
+          throw new AppError(409, "A product has invalid seller information.");
         }
 
         if (product.stock < item.quantity) {
@@ -541,8 +605,6 @@ export const createOrder = async (
           {
             _id: product._id,
 
-            sellerId: product.sellerId,
-
             name: product.name,
 
             price: product.price,
@@ -554,6 +616,11 @@ export const createOrder = async (
           {
             $inc: {
               stock: -item.quantity,
+            },
+            // Repair legacy Extended JSON seller IDs as part of the same
+            // atomic stock reservation.
+            $set: {
+              sellerId: productSellerId,
             },
           },
           { session }
@@ -569,7 +636,7 @@ export const createOrder = async (
         await recordInventoryMovement({
           productId: product._id,
           productName: product.name,
-          sellerId: product.sellerId,
+          sellerId: productSellerId,
           actorId: new Types.ObjectId(customerId),
           action: "order_reserved",
           quantityChange: -item.quantity,
@@ -599,7 +666,7 @@ export const createOrder = async (
             _id: orderId,
             customerId: new Types.ObjectId(customerId),
 
-            sellerId: firstProduct.sellerId,
+            sellerId,
 
             items: orderItems,
 
