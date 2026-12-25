@@ -190,6 +190,44 @@ test("Persistent cart operations and checkout preserve stock and cart consistenc
       0
     );
 
+    // Legacy imports can leave sellerId as Extended JSON instead of BSON
+    // ObjectId. Checkout must normalize and repair it without failing stock
+    // reservation or writing malformed IDs to the order/ledger.
+    const legacySellerIdProduct = await createTestProduct(sellerA._id, 4, 40);
+    await cartService.addItem(
+      customer._id.toString(),
+      { productId: legacySellerIdProduct._id.toString(), quantity: 1 }
+    );
+
+    await Product.collection.updateOne(
+      { _id: legacySellerIdProduct._id },
+      {
+        $set: {
+          sellerId: {
+            $oid: sellerA._id.toHexString(),
+          } as unknown as Types.ObjectId,
+        },
+      }
+    );
+
+    const legacySellerIdOrder = await cartService.checkout(
+      customer._id.toString(),
+      {
+        address: TEST_ADDRESS,
+        phone: TEST_PHONE,
+      }
+    );
+
+    assert.equal(legacySellerIdOrder.sellerId, sellerA._id.toHexString());
+
+    const repairedLegacyProduct = await Product.findById(
+      legacySellerIdProduct._id
+    ).lean();
+
+    assert.ok(repairedLegacyProduct);
+    assert.ok(repairedLegacyProduct.sellerId.equals(sellerA._id));
+    assert.equal(repairedLegacyProduct.stock, 3);
+
     await assert.rejects(
       () =>
         cartService.checkout(customer._id.toString(), {
