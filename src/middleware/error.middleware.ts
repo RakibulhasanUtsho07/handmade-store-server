@@ -1,8 +1,27 @@
 import type { ErrorRequestHandler } from "express";
 
+function describeError(error: unknown): {
+  name: string;
+  message: string;
+  stack?: string;
+} {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      ...(error.stack ? { stack: error.stack } : {}),
+    };
+  }
+
+  return {
+    name: typeof error,
+    message: String(error),
+  };
+}
+
 export const errorHandler: ErrorRequestHandler = (
-  error: unknown,
-  _req,
+  error,
+  req,
   res,
   next
 ) => {
@@ -24,6 +43,21 @@ export const errorHandler: ErrorRequestHandler = (
     candidateStatus <= 599
       ? candidateStatus
       : 500;
+
+  // Keep internal exception details out of the HTTP response, but never
+  // discard them. The route template avoids logging personal request data.
+  if (statusCode >= 500) {
+    const details = describeError(error);
+    const route =
+      req.baseUrl + (req.route?.path ? String(req.route.path) : "");
+
+    console.error("[api:error]", {
+      method: req.method,
+      route: route || "unmatched",
+      statusCode,
+      ...details,
+    });
+  }
 
   const message =
     statusCode >= 500
