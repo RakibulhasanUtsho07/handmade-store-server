@@ -11,6 +11,12 @@ interface ProductDocument extends Record<string, unknown> {
   sellerId?: unknown;
 }
 
+interface SellerAccount {
+  _id: Types.ObjectId;
+  name?: string;
+  isBlocked?: boolean;
+}
+
 interface RepairIssue {
   productId: string;
   productName: string;
@@ -19,7 +25,65 @@ interface RepairIssue {
   sellerIdConstructor: string | null;
   sellerIdKeys: string[];
   sellerIdPreview: string;
+  normalizedSellerId?: string;
 }
+
+const APPLY_CHANGES = process.argv.includes("--apply");
+
+const getOption = (name: string): string | undefined => {
+  const equalsPrefix = name + "=";
+  const inlineValue = process.argv.find((argument) =>
+    argument.startsWith(equalsPrefix)
+  );
+
+  if (inlineValue) {
+    return inlineValue.slice(equalsPrefix.length).trim() || undefined;
+  }
+
+  const optionIndex = process.argv.indexOf(name);
+
+  if (optionIndex < 0) {
+    return undefined;
+  }
+
+  const value = process.argv[optionIndex + 1];
+
+  return value && !value.startsWith("--") ? value.trim() : undefined;
+};
+
+const isSellerPlaceholder = (value: unknown, depth = 0): boolean => {
+  if (depth > 5 || value === null || value === undefined) {
+    return false;
+  }
+
+  if (typeof value === "string") {
+    const candidate = value.trim();
+
+    if (candidate === "SELLER_OBJECT_ID_HERE") {
+      return true;
+    }
+
+    if (candidate.startsWith("{") && candidate.endsWith("}")) {
+      try {
+        return isSellerPlaceholder(JSON.parse(candidate), depth + 1);
+      } catch {
+        return false;
+      }
+    }
+
+    return false;
+  }
+
+  if (typeof value !== "object") {
+    return false;
+  }
+
+  const record = value as Record<string, unknown>;
+
+  return Object.prototype.hasOwnProperty.call(record, "$oid")
+    ? isSellerPlaceholder(record.$oid, depth + 1)
+    : false;
+};
 
 const describeSellerId = (value: unknown) => {
   const sellerIdRuntimeType =
@@ -55,8 +119,6 @@ const describeSellerId = (value: unknown) => {
   };
 };
 
-const APPLY_CHANGES = process.argv.includes("--apply");
-
 const main = async (): Promise<void> => {
   try {
     const connected = await connectDB();
@@ -67,6 +129,42 @@ const main = async (): Promise<void> => {
 
     const products = mongoose.connection.collection("products");
     const users = mongoose.connection.collection("users");
+
+    const sellerAccounts = (await users
+      .find(
+        { role: "seller" },
+        {
+          projection: {
+            _id: 1,
+            name: 1,
+            isBlocked: 1,
+          },
+        }
+      )
+      .toArray()) as SellerAccount[];
+
+    const rawTargetSellerId = getOption("--seller-id");
+    const targetSellerId = rawTargetSellerId
+      ? normalizeMongoObjectId(rawTargetSellerId)
+      : null;
+
+    if (rawTargetSellerId && !targetSellerId) {
+      throw new Error(
+        "--seller-id must be a valid 24-character MongoDB ObjectId."
+      );
+    }
+
+    const targetSeller = targetSellerId
+      ? sellerAccounts.find((seller) =>
+          seller._id.equals(targetSellerId)
+        )
+      : undefined;
+
+    if (targetSellerId && !targetSeller) {
+      throw new Error(
+        "The selected --seller-id does not belong to an existing user with role 'seller'. No product records were changed."
+      );
+    }
 
     const invalidProducts = (await products
       .find(
@@ -88,31 +186,40 @@ const main = async (): Promise<void> => {
     let repairable = 0;
     let repaired = 0;
     let skippedBecauseChanged = 0;
+    let placeholderMatches = 0;
     const unresolved: RepairIssue[] = [];
 
     for (const product of invalidProducts) {
-      const sellerObjectId = normalizeMongoObjectId(product.sellerId);
+      const isPlaceholder = isSellerPlaceholder(product.sellerId);
+
+      if (isPlaceholder) {
+        placeholderMatches += 1;
+      }
+
+      const normalizedExistingSellerId =
+        normalizeMongoObjectId(product.sellerId);
+
+      // The known placeholder does not contain an actual account ID.
+      // It can only be replaced when the operator explicitly chooses a
+      // seller account using --seller-id and that account was verified above.
+      const sellerObjectId =
+        normalizedExistingSellerId ??
+        (isPlaceholder ? targetSellerId : null);
 
       if (!sellerObjectId) {
         unresolved.push({
           productId: String(product._id),
           productName: product.name ?? "Unnamed product",
-          reason: "sellerId is not a supported ObjectId representation",
+          reason: isPlaceholder
+            ? "SELLER_OBJECT_ID_HERE is a placeholder; rerun with an explicitly selected --seller-id"
+            : "sellerId is not a supported ObjectId representation",
           ...describeSellerId(product.sellerId),
         });
         continue;
       }
 
-      const seller = await users.findOne(
-        {
-          _id: sellerObjectId,
-          role: "seller",
-        },
-        {
-          projection: {
-            _id: 1,
-          },
-        }
+      const seller = sellerAccounts.find((account) =>
+        account._id.equals(sellerObjectId)
       );
 
       if (!seller) {
@@ -174,7 +281,20 @@ const main = async (): Promise<void> => {
         {
           mode: APPLY_CHANGES ? "apply" : "dry-run",
           database: mongoose.connection.name,
+          selectedSeller: targetSeller
+            ? {
+                id: targetSeller._id.toString(),
+                name: targetSeller.name ?? null,
+                isBlocked: targetSeller.isBlocked ?? false,
+              }
+            : null,
+          availableSellerAccounts: sellerAccounts.map((seller) => ({
+            id: seller._id.toString(),
+            name: seller.name ?? null,
+            isBlocked: seller.isBlocked ?? false,
+          })),
           totalInvalidAtStart: invalidProducts.length,
+          placeholderMatches,
           repairable,
           repaired,
           skippedBecauseChanged,
@@ -188,7 +308,7 @@ const main = async (): Promise<void> => {
 
     if (!APPLY_CHANGES) {
       console.log(
-        "Dry run only: no database records were changed. Re-run with --apply to repair verified seller IDs."
+        "Dry run only: no database records were changed. Choose the correct seller account and rerun with --seller-id <id>; add --apply only after reviewing the report."
       );
     }
 
