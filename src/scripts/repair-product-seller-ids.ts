@@ -27,10 +27,10 @@ const main = async (): Promise<void> => {
       throw new Error("MongoDB connection is required for seller ID repair.");
     }
 
-    const products = mongoose.connection.collection<ProductDocument>("products");
+    const products = mongoose.connection.collection("products");
     const users = mongoose.connection.collection("users");
 
-    const invalidProducts = await products
+    const invalidProducts = (await products
       .find(
         {
           $expr: {
@@ -45,7 +45,7 @@ const main = async (): Promise<void> => {
           },
         }
       )
-      .toArray();
+      .toArray()) as ProductDocument[];
 
     let repairable = 0;
     let repaired = 0;
