@@ -115,7 +115,7 @@ const toPaisa = (price: number): number => {
  * { "$oid": "<24-character hex id>" }. Passing that plain object directly
  * to a Mongoose ObjectId query causes the "Can't use $oid" cast error.
  */
-const toProductSellerObjectId = (value: unknown): Types.ObjectId => {
+export const toProductSellerObjectId = (value: unknown): Types.ObjectId => {
   let candidate: unknown = value;
 
   if (typeof value === "object" && value !== null) {
