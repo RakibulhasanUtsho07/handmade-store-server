@@ -1,12 +1,12 @@
 import "dotenv/config";
 
-import mongoose from "mongoose";
+import mongoose, { Types } from "mongoose";
 
 import { connectDB } from "../config/db.js";
 import { normalizeMongoObjectId } from "../utils/mongo-object-id.js";
 
 interface ProductDocument extends Record<string, unknown> {
-  _id: unknown;
+  _id: Types.ObjectId;
   name?: string;
   sellerId?: unknown;
 }
@@ -15,7 +15,45 @@ interface RepairIssue {
   productId: string;
   productName: string;
   reason: string;
+  sellerIdRuntimeType: string;
+  sellerIdConstructor: string | null;
+  sellerIdKeys: string[];
+  sellerIdPreview: string;
 }
+
+const describeSellerId = (value: unknown) => {
+  const sellerIdRuntimeType =
+    value === null ? "null" : typeof value;
+
+  const sellerIdConstructor =
+    typeof value === "object" && value !== null
+      ? value.constructor?.name ?? null
+      : null;
+
+  const sellerIdKeys =
+    typeof value === "object" && value !== null
+      ? Object.keys(value).slice(0, 20)
+      : [];
+
+  let sellerIdPreview: string;
+
+  try {
+    sellerIdPreview = JSON.stringify(value) ?? String(value);
+  } catch {
+    sellerIdPreview = String(value);
+  }
+
+  if (sellerIdPreview.length > 500) {
+    sellerIdPreview = sellerIdPreview.slice(0, 500) + "...";
+  }
+
+  return {
+    sellerIdRuntimeType,
+    sellerIdConstructor,
+    sellerIdKeys,
+    sellerIdPreview,
+  };
+};
 
 const APPLY_CHANGES = process.argv.includes("--apply");
 
@@ -60,6 +98,7 @@ const main = async (): Promise<void> => {
           productId: String(product._id),
           productName: product.name ?? "Unnamed product",
           reason: "sellerId is not a supported ObjectId representation",
+          ...describeSellerId(product.sellerId),
         });
         continue;
       }
