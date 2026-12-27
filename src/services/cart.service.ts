@@ -6,6 +6,7 @@ import { AppError } from "../utils/appError.js";
 import {
   createOrder,
   expirePendingOrders,
+  toProductSellerObjectId,
   type OrderResponse,
 } from "./order.service.js";
 
@@ -200,7 +201,13 @@ const assertCartSeller = async (
     );
   }
 
-  if (existingProducts.some((product) => !product.sellerId.equals(sellerId))) {
+  const normalizedSellerId = toProductSellerObjectId(sellerId);
+  const hasDifferentSeller = existingProducts.some((product) => {
+    const existingSellerId = toProductSellerObjectId(product.sellerId);
+    return !existingSellerId.equals(normalizedSellerId);
+  });
+
+  if (hasDifferentSeller) {
     throw new AppError(
       409,
       "Your cart can contain products from only one seller."
