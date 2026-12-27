@@ -9,6 +9,7 @@ import { recordInventoryMovement } from "./inventory-ledger.service.js";
 import { ensureSellerWallet, creditCompletedOrderEarning } from "./seller-finance.service.js";
 
 import { AppError } from "../utils/appError.js";
+import { normalizeMongoObjectId } from "../utils/mongo-object-id.js";
 
 import type {
   CreateOrderInput,
@@ -116,32 +117,16 @@ const toPaisa = (price: number): number => {
  * to a Mongoose ObjectId query causes the "Can't use $oid" cast error.
  */
 export const toProductSellerObjectId = (value: unknown): Types.ObjectId => {
-  let candidate: unknown = value;
+  const normalized = normalizeMongoObjectId(value);
 
-  if (typeof value === "object" && value !== null) {
-    const objectValue = value as {
-      $oid?: unknown;
-      toHexString?: unknown;
-    };
-
-    if (typeof objectValue.toHexString === "function") {
-      candidate = objectValue.toHexString.call(value);
-    } else if (typeof objectValue.$oid === "string") {
-      candidate = objectValue.$oid;
-    }
-  }
-
-  if (
-    typeof candidate !== "string" ||
-    !Types.ObjectId.isValid(candidate)
-  ) {
+  if (!normalized) {
     throw new AppError(
       409,
       "A product has invalid seller information and cannot be checked out."
     );
   }
 
-  return new Types.ObjectId(candidate);
+  return normalized;
 };
 
 const toOrderResponse = (order: {
