@@ -194,10 +194,6 @@ test("Persistent cart operations and checkout preserve stock and cart consistenc
     // ObjectId. Checkout must normalize and repair it without failing stock
     // reservation or writing malformed IDs to the order/ledger.
     const legacySellerIdProduct = await createTestProduct(sellerA._id, 4, 40);
-    await cartService.addItem(
-      customer._id.toString(),
-      { productId: legacySellerIdProduct._id.toString(), quantity: 1 }
-    );
 
     await Product.collection.updateOne(
       { _id: legacySellerIdProduct._id },
@@ -209,6 +205,19 @@ test("Persistent cart operations and checkout preserve stock and cart consistenc
         },
       }
     );
+
+    await cartService.addItem(
+      customer._id.toString(),
+      { productId: legacySellerIdProduct._id.toString(), quantity: 1 }
+    );
+
+    const sameSellerProduct = await createTestProduct(sellerA._id, 4, 25);
+    const cartWithLegacySellerId = await cartService.addItem(
+      customer._id.toString(),
+      { productId: sameSellerProduct._id.toString(), quantity: 1 }
+    );
+
+    assert.equal(cartWithLegacySellerId.itemCount, 2);
 
     const legacySellerIdOrder = await cartService.checkout(
       customer._id.toString(),
