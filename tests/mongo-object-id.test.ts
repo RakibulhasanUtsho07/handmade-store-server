@@ -57,5 +57,6 @@ test("rejects malformed or ambiguous seller IDs", () => {
   assert.equal(normalizeMongoObjectId(null), null);
   assert.equal(normalizeMongoObjectId("not-an-object-id"), null);
   assert.equal(normalizeMongoObjectId({ $oid: "invalid" }), null);
+  assert.equal(normalizeMongoObjectId({ $oid: "SELLER_OBJECT_ID_HERE" }), null);
   assert.equal(normalizeMongoObjectId({ unexpected: HEX_ID }), null);
 });
