@@ -120,6 +120,8 @@ const main = async (): Promise<void> => {
           productId: String(product._id),
           productName: product.name ?? "Unnamed product",
           reason: "No matching user with role 'seller' exists",
+          ...describeSellerId(product.sellerId),
+          normalizedSellerId: sellerObjectId.toHexString(),
         });
         continue;
       }
