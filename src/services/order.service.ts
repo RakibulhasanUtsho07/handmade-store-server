@@ -480,7 +480,8 @@ export const createOrder = async (
         },
       })
         .select("_id sellerId name price stock")
-        .session(session);
+        .session(session)
+        .lean();
 
       if (products.length !== input.items.length) {
         throw new AppError(
