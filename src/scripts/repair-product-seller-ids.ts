@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import { connectDB } from "../config/db.js";
 import { normalizeMongoObjectId } from "../utils/mongo-object-id.js";
 
-interface ProductDocument {
+interface ProductDocument extends Record<string, unknown> {
   _id: unknown;
   name?: string;
   sellerId?: unknown;
