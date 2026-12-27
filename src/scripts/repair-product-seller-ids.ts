@@ -1,0 +1,169 @@
+import "dotenv/config";
+
+import mongoose from "mongoose";
+
+import { connectDB } from "../config/db.js";
+import { normalizeMongoObjectId } from "../utils/mongo-object-id.js";
+
+interface ProductDocument {
+  _id: unknown;
+  name?: string;
+  sellerId?: unknown;
+}
+
+interface RepairIssue {
+  productId: string;
+  productName: string;
+  reason: string;
+}
+
+const APPLY_CHANGES = process.argv.includes("--apply");
+
+const main = async (): Promise<void> => {
+  try {
+    const connected = await connectDB();
+
+    if (!connected) {
+      throw new Error("MongoDB connection is required for seller ID repair.");
+    }
+
+    const products = mongoose.connection.collection<ProductDocument>("products");
+    const users = mongoose.connection.collection("users");
+
+    const invalidProducts = await products
+      .find(
+        {
+          $expr: {
+            $ne: [{ $type: "$sellerId" }, "objectId"],
+          },
+        },
+        {
+          projection: {
+            _id: 1,
+            name: 1,
+            sellerId: 1,
+          },
+        }
+      )
+      .toArray();
+
+    let repairable = 0;
+    let repaired = 0;
+    let skippedBecauseChanged = 0;
+    const unresolved: RepairIssue[] = [];
+
+    for (const product of invalidProducts) {
+      const sellerObjectId = normalizeMongoObjectId(product.sellerId);
+
+      if (!sellerObjectId) {
+        unresolved.push({
+          productId: String(product._id),
+          productName: product.name ?? "Unnamed product",
+          reason: "sellerId is not a supported ObjectId representation",
+        });
+        continue;
+      }
+
+      const seller = await users.findOne(
+        {
+          _id: sellerObjectId,
+          role: "seller",
+        },
+        {
+          projection: {
+            _id: 1,
+          },
+        }
+      );
+
+      if (!seller) {
+        unresolved.push({
+          productId: String(product._id),
+          productName: product.name ?? "Unnamed product",
+          reason: "No matching user with role 'seller' exists",
+        });
+        continue;
+      }
+
+      repairable += 1;
+
+      if (!APPLY_CHANGES) {
+        continue;
+      }
+
+      // The $literal keeps legacy objects containing "$oid" from being
+      // interpreted as query operators. The type check prevents overwriting
+      // a sellerId that another process has already repaired.
+      const update = await products.updateOne(
+        {
+          _id: product._id,
+          $expr: {
+            $and: [
+              {
+                $ne: [{ $type: "$sellerId" }, "objectId"],
+              },
+              {
+                $eq: ["$sellerId", { $literal: product.sellerId }],
+              },
+            ],
+          },
+        },
+        {
+          $set: {
+            sellerId: sellerObjectId,
+          },
+        }
+      );
+
+      if (update.modifiedCount === 1) {
+        repaired += 1;
+      } else {
+        skippedBecauseChanged += 1;
+      }
+    }
+
+    const remainingInvalid = await products.countDocuments({
+      $expr: {
+        $ne: [{ $type: "$sellerId" }, "objectId"],
+      },
+    });
+
+    console.log(
+      JSON.stringify(
+        {
+          mode: APPLY_CHANGES ? "apply" : "dry-run",
+          totalInvalidAtStart: invalidProducts.length,
+          repairable,
+          repaired,
+          skippedBecauseChanged,
+          remainingInvalid,
+          unresolved,
+        },
+        null,
+        2
+      )
+    );
+
+    if (!APPLY_CHANGES) {
+      console.log(
+        "Dry run only: no database records were changed. Re-run with --apply to repair verified seller IDs."
+      );
+    }
+
+    if (unresolved.length > 0 || (APPLY_CHANGES && remainingInvalid > 0)) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(
+      "Product seller ID repair failed:",
+      error instanceof Error ? error.message : "Unknown error."
+    );
+    process.exitCode = 1;
+  } finally {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
+  }
+};
+
+void main();
