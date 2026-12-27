@@ -132,6 +132,7 @@ const main = async (): Promise<void> => {
       JSON.stringify(
         {
           mode: APPLY_CHANGES ? "apply" : "dry-run",
+          database: mongoose.connection.name,
           totalInvalidAtStart: invalidProducts.length,
           repairable,
           repaired,
